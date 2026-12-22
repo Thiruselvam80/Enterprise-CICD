@@ -1,0 +1,96 @@
+---
+- name: Create node exporter group
+  ansible.builtin.group:
+    name: "{{ node_exporter_group }}"
+    system: true
+
+- name: Create node exporter user
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Ensure node exporter textfile directory exists
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile_dir }}"
+    state: directory
+    owner: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    mode: "0755"
+
+- name: Download node exporter archive
+  ansible.builtin.get_url:
+    url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+    dest: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Extract node exporter archive
+  ansible.builtin.unarchive:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64.tar.gz"
+    dest: /tmp
+    remote_src: true
+
+- name: Install node exporter binary
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-amd64/node_exporter"
+    dest: "{{ node_exporter_install_dir }}/node_exporter"
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  notify: Restart node exporter
+
+- name: Configure node exporter systemd unit
+  ansible.builtin.template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart node exporter
+
+- name: Install Fluent Bit repository key
+  ansible.builtin.get_url:
+    url: "{{ fluent_bit_apt_key_url }}"
+    dest: "{{ fluent_bit_apt_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: fluent_bit_enabled
+
+- name: Configure Fluent Bit apt repository
+  ansible.builtin.apt_repository:
+    repo: "{{ fluent_bit_apt_repo }}"
+    filename: fluent-bit
+    state: present
+  when: fluent_bit_enabled
+
+- name: Install Fluent Bit
+  ansible.builtin.apt:
+    name: fluent-bit
+    state: present
+    update_cache: true
+  when: fluent_bit_enabled
+
+- name: Configure Fluent Bit
+  ansible.builtin.template:
+    src: fluent-bit.conf.j2
+    dest: /etc/fluent-bit/fluent-bit.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fluent-bit
+  when: fluent_bit_enabled
+
+- name: Ensure monitoring services are enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ ['node_exporter'] + (['fluent-bit'] if fluent_bit_enabled else []) }}"

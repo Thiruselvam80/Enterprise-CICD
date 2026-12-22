@@ -1,0 +1,133 @@
+# Harbor tag retention desired state.
+#
+# Retention policies should preserve production traceability while controlling
+# growth from short-lived CI and development images.
+
+retention_policies:
+  - project: enterprise-devops
+    schedule: daily
+    retention_strategy:
+      - name: keep-production-release-tags
+        repositories: "**"
+        tag_patterns:
+          - "prod-*"
+          - "release-*"
+          - "v*"
+        action: retain
+        count: 200
+      - name: keep-recent-branch-builds
+        repositories: "**"
+        tag_patterns:
+          - "main-*"
+          - "develop-*"
+          - "feature-*"
+          - "bugfix-*"
+        action: retain
+        count: 50
+      - name: expire-short-lived-latest-tags
+        repositories: "**"
+        tag_patterns:
+          - "dev-latest"
+          - "staging-latest"
+        action: retain
+        count: 5
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 7
+
+  - project: platform-services
+    schedule: weekly
+    retention_strategy:
+      - name: keep-stable-platform-images
+        repositories: "**"
+        tag_patterns:
+          - "stable"
+          - "v*"
+          - "release-*"
+        action: retain
+        count: 100
+      - name: keep-recent-ci-builds
+        repositories: "**"
+        tag_patterns:
+          - "ci-*"
+          - "main-*"
+        action: retain
+        count: 30
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 14
+
+  - project: base-images
+    schedule: weekly
+    retention_strategy:
+      - name: keep-approved-base-images
+        repositories: "**"
+        tag_patterns:
+          - "*-approved"
+          - "v*"
+          - "*-<patch-date>"
+        action: retain
+        count: 150
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 30
+
+  - project: security-tools
+    schedule: weekly
+    retention_strategy:
+      - name: keep-security-tool-releases
+        repositories: "**"
+        tag_patterns:
+          - "stable"
+          - "v*"
+        action: retain
+        count: 75
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 14
+
+  - project: observability
+    schedule: weekly
+    retention_strategy:
+      - name: keep-observability-releases
+        repositories: "**"
+        tag_patterns:
+          - "stable"
+          - "v*"
+        action: retain
+        count: 75
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 14
+
+  - project: sandbox
+    schedule: daily
+    retention_strategy:
+      - name: expire-sandbox-images-fast
+        repositories: "**"
+        tag_patterns:
+          - "**"
+        action: retain
+        count: 10
+      - name: delete-untagged-artifacts
+        repositories: "**"
+        tag_patterns:
+          - "<untagged>"
+        action: delete
+        older_than_days: 2
+

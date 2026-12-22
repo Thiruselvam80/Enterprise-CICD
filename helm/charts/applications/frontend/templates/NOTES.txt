@@ -1,0 +1,19 @@
+Frontend has been installed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Service: {{ include "frontend.fullname" . }}
+
+Health endpoint:
+  /health
+
+Metrics endpoint:
+  /metrics
+
+{{- if .Values.ingress.enabled }}
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  - {{ .host }}
+{{- end }}
+{{- end }}
+

@@ -1,0 +1,22 @@
+Backend API has been installed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Service: {{ include "backend-api.fullname" . }}
+
+Health endpoint:
+  /health
+
+Readiness endpoint:
+  /ready
+
+Metrics endpoint:
+  /metrics
+
+{{- if .Values.ingress.enabled }}
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  - {{ .host }}
+{{- end }}
+{{- end }}
+

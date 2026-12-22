@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: helm
+  author: platform-engineering
+  description: Installs Helm for Kubernetes package management.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []
+

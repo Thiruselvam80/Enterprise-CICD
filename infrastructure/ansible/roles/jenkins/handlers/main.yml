@@ -1,0 +1,6 @@
+---
+- name: Restart jenkins
+  ansible.builtin.service:
+    name: "{{ jenkins_service_name }}"
+    state: restarted
+

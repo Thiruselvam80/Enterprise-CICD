@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: harbor
+  author: platform-engineering
+  description: Installs and configures Harbor registry using the official installer.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies:
+  - role: docker
+

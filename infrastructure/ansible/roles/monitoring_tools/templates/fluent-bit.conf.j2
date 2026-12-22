@@ -1,0 +1,21 @@
+[SERVICE]
+    Flush        5
+    Daemon       Off
+    Log_Level    info
+
+[INPUT]
+    Name         tail
+    Path         /var/log/*.log
+    Tag          host.*
+    Refresh_Interval 10
+    Rotate_Wait 30
+    Mem_Buf_Limit 50MB
+    Skip_Long_Lines On
+
+[OUTPUT]
+    Name         loki
+    Match        host.*
+    Host         {{ fluent_bit_loki_host }}
+    Port         {{ fluent_bit_loki_port }}
+    Labels       job=host-logs,host={{ inventory_hostname }},environment={{ platform_environment }}
+

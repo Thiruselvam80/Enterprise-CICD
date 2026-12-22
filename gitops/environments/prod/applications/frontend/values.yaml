@@ -1,0 +1,25 @@
+image:
+  repository: harbor.example.com/enterprise-devops/frontend
+  tag: CHANGE_ME
+
+config:
+  ENVIRONMENT: production
+  BACKEND_API_URL: http://backend-api
+
+ingress:
+  enabled: true
+  hosts:
+    - host: frontend.example.com
+      paths:
+        - path: /
+          pathType: Exact
+  tls:
+    - secretName: frontend-tls
+      hosts:
+        - frontend.example.com
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+

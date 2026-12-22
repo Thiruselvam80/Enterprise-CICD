@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: enterprise-application-sync-waves
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: enterprise-application-sync-waves
+    app.kubernetes.io/part-of: enterprise-devops-platform
+data:
+  sync-waves.yaml: |
+    waves:
+      "0":
+        description: Namespaces, RBAC, network policy, and shared prerequisites.
+        applications: [foundation-prod]
+      "1":
+        applications: [external-secrets-prod]
+      "2":
+        applications: [vault-secrets-prod]
+      "4":
+        applications: [logging-prod]
+      "5":
+        description: Observability stack before application workloads.
+        applications:
+          - observability-prod
+      "10":
+        description: Internal domain services.
+        applications:
+          - payment-service-prod
+      "20":
+        description: Public API services that depend on internal services.
+        applications:
+          - backend-api-prod
+      "30":
+        description: User-facing frontend services.
+        applications:
+          - frontend-prod

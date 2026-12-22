@@ -1,0 +1,66 @@
+---
+- name: Fail when Harbor passwords are not provided
+  ansible.builtin.assert:
+    that:
+      - harbor_admin_password != 'CHANGE_ME_SET_IN_VAULT'
+      - harbor_database_password != 'CHANGE_ME_SET_IN_VAULT'
+    fail_msg: "Set Harbor passwords through Vault, CI secrets, or extra vars before running this role."
+
+- name: Install Harbor prerequisites
+  ansible.builtin.apt:
+    name:
+      - curl
+      - tar
+      - gzip
+      - openssl
+    state: present
+    update_cache: true
+
+- name: Ensure Harbor directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ harbor_install_root }}"
+    - "{{ harbor_data_volume }}"
+    - /etc/harbor/tls
+
+- name: Download Harbor installer
+  ansible.builtin.get_url:
+    url: "{{ harbor_installer_url }}"
+    dest: "/tmp/harbor-online-installer-v{{ harbor_version }}.tgz"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Extract Harbor installer
+  ansible.builtin.unarchive:
+    src: "/tmp/harbor-online-installer-v{{ harbor_version }}.tgz"
+    dest: "{{ harbor_install_root }}"
+    remote_src: true
+    creates: "{{ harbor_installer_dir }}/install.sh"
+
+- name: Configure Harbor
+  no_log: true
+  ansible.builtin.template:
+    src: harbor.yml.j2
+    dest: "{{ harbor_installer_dir }}/harbor.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reconfigure harbor
+
+- name: Install Harbor
+  ansible.builtin.command: "./install.sh{{ ' --with-trivy' if harbor_enable_trivy else '' }}"
+  args:
+    chdir: "{{ harbor_installer_dir }}"
+    creates: "{{ harbor_installer_dir }}/docker-compose.yml"
+
+- name: Ensure Harbor services are running
+  community.docker.docker_compose_v2:
+    project_src: "{{ harbor_installer_dir }}"
+    state: present
+

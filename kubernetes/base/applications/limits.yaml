@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: application-capacity
+spec:
+  hard:
+    pods: "60"
+    requests.cpu: "16"
+    requests.memory: 24Gi
+    limits.cpu: "60"
+    limits.memory: 64Gi

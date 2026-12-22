@@ -1,0 +1,12 @@
+---
+- name: Configure Jenkins CI servers
+  hosts: cicd_servers
+  become: true
+  gather_facts: true
+  roles:
+    - role: ubuntu_base
+    - role: docker
+    - role: kubectl
+    - role: helm
+    - role: jenkins
+

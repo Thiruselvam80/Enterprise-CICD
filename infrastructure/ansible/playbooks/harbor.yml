@@ -1,0 +1,10 @@
+---
+- name: Configure Harbor registry servers
+  hosts: registry_servers
+  become: true
+  gather_facts: true
+  roles:
+    - role: ubuntu_base
+    - role: docker
+    - role: harbor
+

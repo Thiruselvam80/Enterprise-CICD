@@ -1,0 +1,559 @@
+# -----------------------------------------------------------------------------
+# Enterprise DevOps Platform - Infrastructure Bootstrap Layer
+# -----------------------------------------------------------------------------
+# Purpose:
+#   This Docker Compose file provisions the foundational DevOps services used
+#   before Kubernetes/GitOps manifests are introduced.
+#
+# Scope:
+#   - Jenkins for CI orchestration
+#   - Harbor for enterprise container registry capabilities
+#   - SonarQube for code quality and static analysis
+#   - Vault for centralized secret management
+#
+# Production note:
+#   This file is suitable for local/bootstrap infrastructure and controlled
+#   non-production environments. In production, these same services should be
+#   deployed through Kubernetes, Helm, GitOps, TLS, external databases, backups,
+#   and enterprise identity integration.
+# -----------------------------------------------------------------------------
+
+name: enterprise-devops-platform
+
+# -----------------------------------------------------------------------------
+# Reusable defaults
+# -----------------------------------------------------------------------------
+# These extension fields keep operational behavior consistent across services.
+# They are not containers by themselves; services opt in by referencing them.
+# -----------------------------------------------------------------------------
+x-restart-policy: &restart-policy
+  restart: unless-stopped
+
+x-logging: &standard-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "5"
+
+x-health-defaults: &health-defaults
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 60s
+
+services:
+  # ---------------------------------------------------------------------------
+  # Jenkins
+  # ---------------------------------------------------------------------------
+  # Jenkins is the CI control plane. It builds application artifacts, executes
+  # tests, runs security checks, publishes images to Harbor, and updates GitOps
+  # repositories after successful validation.
+  # ---------------------------------------------------------------------------
+  jenkins:
+    <<: [*restart-policy, *standard-logging]
+    image: jenkins/jenkins:lts-jdk17
+    container_name: platform-jenkins
+
+    # Jenkins runs with a persistent home directory so jobs, plugins,
+    # controller configuration, and build metadata survive restarts.
+    volumes:
+      - jenkins_home:/var/jenkins_home
+
+    # Jenkins exposes the web UI on 8080 and the inbound agent listener on 50000.
+    # In hardened environments, put the UI behind an ingress/reverse proxy with
+    # TLS and enterprise SSO instead of exposing it directly.
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:50000:50000"
+
+    # Jenkins belongs to both frontend and backend networks because users access
+    # the UI while pipelines also communicate with internal services.
+    networks:
+      - platform_frontend
+      - platform_backend
+
+    # JVM sizing is intentionally conservative for a bootstrap deployment.
+    # Increase memory once pipeline concurrency and plugin footprint are known.
+    environment:
+      JENKINS_OPTS: "--httpPort=8080"
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=true -Xms512m -Xmx2048m"
+
+    # Health check verifies that the Jenkins web endpoint is reachable.
+    # A 403/401 still means the process is alive, so the check only needs HTTP.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # SonarQube Database
+  # ---------------------------------------------------------------------------
+  # SonarQube requires a relational database for projects, quality profiles,
+  # quality gates, issues, rules, and analysis history.
+  # ---------------------------------------------------------------------------
+  sonarqube-db:
+    <<: [*restart-policy, *standard-logging]
+    image: postgres:16-alpine
+    container_name: platform-sonarqube-db
+
+    # PostgreSQL data is persisted independently from the SonarQube application
+    # container so upgrades and restarts do not destroy analysis history.
+    volumes:
+      - sonarqube_db_data:/var/lib/postgresql/data
+
+    # Database traffic is internal only and is not published to the host.
+    networks:
+      - platform_backend
+
+    # Use Docker secrets or Vault-injected values in production. Plain values are
+    # kept here only so this single compose file remains self-contained.
+    environment:
+      POSTGRES_DB: sonarqube
+      POSTGRES_USER: sonarqube
+      POSTGRES_PASSWORD: ${SONARQUBE_DB_PASSWORD:?Set in local environment}
+
+    # Health check confirms PostgreSQL is accepting local connections.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "pg_isready -U sonarqube -d sonarqube || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # SonarQube
+  # ---------------------------------------------------------------------------
+  # SonarQube enforces maintainability, reliability, coverage, duplication,
+  # security hotspot, and vulnerability quality gates in CI pipelines.
+  # ---------------------------------------------------------------------------
+  sonarqube:
+    <<: [*restart-policy, *standard-logging]
+    image: sonarqube:community
+    container_name: platform-sonarqube
+    depends_on:
+      sonarqube-db:
+        condition: service_healthy
+
+    # Separate persistent volumes preserve search data, extensions/plugins,
+    # and logs across restarts and version upgrades.
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+
+    # SonarQube UI/API is exposed to users and Jenkins; database access remains
+    # on the internal backend network.
+    ports:
+      - "127.0.0.1:9000:9000"
+    networks:
+      - platform_frontend
+      - platform_backend
+
+    # JDBC configuration points SonarQube at the internal PostgreSQL service.
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonarqube
+      SONAR_JDBC_USERNAME: sonarqube
+      SONAR_JDBC_PASSWORD: ${SONARQUBE_DB_PASSWORD:?Set in local environment}
+
+    # SonarQube uses Elasticsearch internally and needs higher file/map limits.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+      nproc: 4096
+
+    # Health check calls the system status API and accepts UP/STARTING while the
+    # service initializes, avoiding false failures during cold startup.
+    healthcheck:
+      <<: *health-defaults
+      start_period: 180s
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:9000/api/system/status | grep -Eq 'UP|STARTING' || exit 1"
+        ]
+
+  # ---------------------------------------------------------------------------
+  # Vault
+  # ---------------------------------------------------------------------------
+  # Vault is the central secret-management plane. CI/CD tools and workloads use
+  # it for secrets, credentials, certificates, tokens, and dynamic access.
+  # ---------------------------------------------------------------------------
+  vault:
+    <<: [*restart-policy, *standard-logging]
+    image: hashicorp/vault:1.17
+    container_name: platform-vault
+
+    # Vault data uses persistent raft storage. The logs volume keeps operational
+    # audit/runtime output separate from storage data.
+    volumes:
+      - vault_data:/vault/data
+      - vault_logs:/vault/logs
+
+    # Port 8200 exposes the Vault API/UI. Port 8201 is used for Vault cluster
+    # traffic and is kept on the backend network for future HA expansion.
+    ports:
+      - "127.0.0.1:8200:8200"
+    networks:
+      - platform_frontend
+      - platform_backend
+      - platform_security
+
+    # IPC_LOCK allows Vault to lock memory and reduce the chance of secrets
+    # being swapped to disk. disable_mlock is false for production posture.
+    cap_add:
+      - IPC_LOCK
+
+    # VAULT_LOCAL_CONFIG avoids a separate config file at this stage. TLS is
+    # disabled only for bootstrap simplicity; production must enable TLS.
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_API_ADDR: http://vault:8200
+      VAULT_CLUSTER_ADDR: http://vault:8201
+      VAULT_LOCAL_CONFIG: |
+        {
+          "ui": true,
+          "disable_mlock": false,
+          "storage": {
+            "raft": {
+              "path": "/vault/data",
+              "node_id": "vault-1"
+            }
+          },
+          "listener": [
+            {
+              "tcp": {
+                "address": "0.0.0.0:8200",
+                "cluster_address": "0.0.0.0:8201",
+                "tls_disable": true
+              }
+            }
+          ],
+          "api_addr": "http://vault:8200",
+          "cluster_addr": "http://vault:8201"
+        }
+    command: server
+
+    # Health check treats sealed and uninitialized states as reachable. That is
+    # important because Vault requires an explicit initialize/unseal operation.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "vault status -address=http://127.0.0.1:8200 >/dev/null 2>&1 || [ $$? -eq 2 ]"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Database
+  # ---------------------------------------------------------------------------
+  # Harbor stores registry metadata, users, projects, scan data, replication
+  # configuration, retention policies, and robot-account metadata in PostgreSQL.
+  # ---------------------------------------------------------------------------
+  harbor-db:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/harbor-db:v2.11.1
+    container_name: platform-harbor-db
+
+    # Database storage persists Harbor metadata across registry restarts.
+    volumes:
+      - harbor_db_data:/var/lib/postgresql/data
+
+    # Harbor database is private to the registry backend.
+    networks:
+      - platform_registry
+
+    environment:
+      POSTGRES_PASSWORD: ${HARBOR_DB_PASSWORD:?Set in local environment}
+
+    # Health check confirms Harbor's embedded PostgreSQL service is ready.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "pg_isready -U postgres || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Redis
+  # ---------------------------------------------------------------------------
+  # Redis supports Harbor job queues, cache, and background processing.
+  # ---------------------------------------------------------------------------
+  harbor-redis:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/redis-photon:v2.11.1
+    container_name: platform-harbor-redis
+
+    # Redis data is persisted to protect queue state during controlled restarts.
+    volumes:
+      - harbor_redis_data:/var/lib/redis
+
+    # Redis remains internal to Harbor.
+    networks:
+      - platform_registry
+
+    # Health check uses redis-cli to verify the cache process is accepting work.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Registry
+  # ---------------------------------------------------------------------------
+  # The registry service stores and serves OCI container images and artifacts.
+  # ---------------------------------------------------------------------------
+  harbor-registry:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/registry-photon:v2.11.1
+    container_name: platform-harbor-registry
+    depends_on:
+      harbor-redis:
+        condition: service_healthy
+
+    # Image layers and registry configuration are persisted separately. The
+    # config bind mount is reserved for Harbor-generated registry configuration.
+    volumes:
+      - harbor_registry_data:/storage
+      - ./containers/harbor/common/config/registry:/etc/registry:ro
+
+    # Registry traffic is proxied through Harbor NGINX and not exposed directly.
+    networks:
+      - platform_registry
+
+    # Health check validates the internal registry API endpoint.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5000/v2/ >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Registry Controller
+  # ---------------------------------------------------------------------------
+  # Registry Controller coordinates Harbor registry configuration and lifecycle
+  # operations used by Harbor Core and Jobservice.
+  # ---------------------------------------------------------------------------
+  harbor-registryctl:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/harbor-registryctl:v2.11.1
+    container_name: platform-harbor-registryctl
+    depends_on:
+      harbor-registry:
+        condition: service_healthy
+
+    # Registry controller uses the same registry storage and generated config.
+    volumes:
+      - harbor_registry_data:/storage
+      - ./containers/harbor/common/config/registryctl:/etc/registryctl:ro
+      - ./containers/harbor/common/config/registry:/etc/registry:ro
+
+    networks:
+      - platform_registry
+
+    # Health check validates the registry controller health endpoint.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Core
+  # ---------------------------------------------------------------------------
+  # Harbor Core provides the primary API, authentication, authorization, project
+  # management, robot accounts, scanner integration, and policy orchestration.
+  # ---------------------------------------------------------------------------
+  harbor-core:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/harbor-core:v2.11.1
+    container_name: platform-harbor-core
+    depends_on:
+      harbor-db:
+        condition: service_healthy
+      harbor-redis:
+        condition: service_healthy
+      harbor-registryctl:
+        condition: service_healthy
+
+    # Core needs persistent secret material and generated application config.
+    volumes:
+      - harbor_core_data:/data
+      - ./containers/harbor/common/config/core:/etc/core:ro
+      - ./containers/harbor/common/secret:/etc/core/secret:ro
+
+    networks:
+      - platform_registry
+      - platform_backend
+
+    # These variables document critical integrations. Full Harbor configuration
+    # is normally generated from harbor.yml by the official Harbor installer.
+    environment:
+      CORE_SECRET: ${HARBOR_CORE_SECRET:?Set in local environment}
+      JOBSERVICE_SECRET: ${HARBOR_JOBSERVICE_SECRET:?Set in local environment}
+      ADMIRAL_URL: NA
+
+    # Health check validates Harbor Core's internal ping endpoint.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v2.0/ping >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Jobservice
+  # ---------------------------------------------------------------------------
+  # Jobservice executes asynchronous registry work such as replication, garbage
+  # collection, retention, scanning orchestration, and webhook delivery.
+  # ---------------------------------------------------------------------------
+  harbor-jobservice:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/harbor-jobservice:v2.11.1
+    container_name: platform-harbor-jobservice
+    depends_on:
+      harbor-core:
+        condition: service_healthy
+      harbor-redis:
+        condition: service_healthy
+
+    # Jobservice persists job logs and consumes generated configuration.
+    volumes:
+      - harbor_jobservice_data:/var/log/jobs
+      - ./containers/harbor/common/config/jobservice:/etc/jobservice:ro
+
+    networks:
+      - platform_registry
+
+    environment:
+      CORE_SECRET: ${HARBOR_CORE_SECRET:?Set in local environment}
+      JOBSERVICE_SECRET: ${HARBOR_JOBSERVICE_SECRET:?Set in local environment}
+
+    # Health check validates the jobservice API.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/stats >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Portal
+  # ---------------------------------------------------------------------------
+  # Portal serves Harbor's web UI. It is accessed through Harbor NGINX rather
+  # than being exposed directly.
+  # ---------------------------------------------------------------------------
+  harbor-portal:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/harbor-portal:v2.11.1
+    container_name: platform-harbor-portal
+
+    # Portal configuration is generated by Harbor tooling and mounted read-only.
+    volumes:
+      - ./containers/harbor/common/config/portal:/etc/nginx:ro
+
+    networks:
+      - platform_registry
+
+    # Health check validates that the web UI container responds locally.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/ >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor Trivy Adapter
+  # ---------------------------------------------------------------------------
+  # Trivy Adapter enables Harbor-native vulnerability scanning for pushed images
+  # and stored artifacts.
+  # ---------------------------------------------------------------------------
+  harbor-trivy-adapter:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/trivy-adapter-photon:v2.11.1
+    container_name: platform-harbor-trivy-adapter
+    depends_on:
+      harbor-redis:
+        condition: service_healthy
+
+    # Trivy cache/database is persistent so vulnerability DB downloads survive
+    # restarts and reduce scanner startup time.
+    volumes:
+      - harbor_trivy_data:/home/scanner/.cache/trivy
+
+    networks:
+      - platform_registry
+
+    environment:
+      SCANNER_LOG_LEVEL: info
+      SCANNER_REDIS_URL: redis://harbor-redis:6379
+
+    # Health check validates Trivy Adapter's probe endpoint.
+    healthcheck:
+      <<: *health-defaults
+      start_period: 120s
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/probe/healthy >/dev/null || exit 1"]
+
+  # ---------------------------------------------------------------------------
+  # Harbor NGINX Gateway
+  # ---------------------------------------------------------------------------
+  # Harbor NGINX is the single entry point for registry API, portal UI, Core API,
+  # and internal Harbor routing.
+  # ---------------------------------------------------------------------------
+  harbor-nginx:
+    <<: [*restart-policy, *standard-logging]
+    image: goharbor/nginx-photon:v2.11.1
+    container_name: platform-harbor-nginx
+    depends_on:
+      harbor-core:
+        condition: service_healthy
+      harbor-portal:
+        condition: service_healthy
+      harbor-registry:
+        condition: service_healthy
+
+    # NGINX config is generated by Harbor tooling and mounted read-only.
+    volumes:
+      - ./containers/harbor/common/config/nginx:/etc/nginx:ro
+
+    # Harbor is exposed on 8081 to avoid colliding with Jenkins on 8080.
+    # Production should terminate TLS and use a dedicated registry DNS name.
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks:
+      - platform_frontend
+      - platform_registry
+
+    # Health check validates the Harbor external gateway.
+    healthcheck:
+      <<: *health-defaults
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v2.0/ping >/dev/null || exit 1"]
+
+# -----------------------------------------------------------------------------
+# Networks
+# -----------------------------------------------------------------------------
+# Network segmentation limits blast radius and keeps databases/caches away from
+# direct host exposure.
+# -----------------------------------------------------------------------------
+networks:
+  # User-facing entry points: Jenkins, SonarQube, Vault, Harbor gateway.
+  platform_frontend:
+    driver: bridge
+
+  # Internal service-to-service traffic used by CI, quality, and secrets tools.
+  platform_backend:
+    driver: bridge
+
+  # Registry-only private network for Harbor internals.
+  platform_registry:
+    driver: bridge
+
+  # Security-sensitive network for Vault and future secret consumers.
+  platform_security:
+    driver: bridge
+
+# -----------------------------------------------------------------------------
+# Persistent Volumes
+# -----------------------------------------------------------------------------
+# Named volumes keep state independent from container lifecycle. In production,
+# back these with encrypted disks, snapshots, backups, retention policies, and
+# tested restore procedures.
+# -----------------------------------------------------------------------------
+volumes:
+  # Jenkins controller state.
+  jenkins_home:
+
+  # SonarQube application and database state.
+  sonarqube_db_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+
+  # Vault raft storage and logs.
+  vault_data:
+  vault_logs:
+
+  # Harbor registry, metadata, cache, scanner, and job state.
+  harbor_db_data:
+  harbor_redis_data:
+  harbor_registry_data:
+  harbor_core_data:
+  harbor_jobservice_data:
+  harbor_trivy_data:

@@ -1,0 +1,27 @@
+ui = true
+cluster_name = "{{ vault_cluster_name }}"
+api_addr = "{{ vault_api_addr }}"
+cluster_addr = "{{ vault_cluster_addr }}"
+
+storage "raft" {
+  path = "{{ vault_data_dir }}"
+  node_id = "{{ inventory_hostname }}"
+}
+
+listener "tcp" {
+  address = "{{ vault_listener_address }}"
+  cluster_address = "{{ vault_cluster_listener_address }}"
+{% if vault_tls_disable %}
+  tls_disable = true
+{% else %}
+  tls_disable = false
+  tls_cert_file = "{{ vault_tls_cert_file }}"
+  tls_key_file = "{{ vault_tls_key_file }}"
+{% endif %}
+}
+
+disable_mlock = false
+
+log_level = "info"
+log_format = "json"
+

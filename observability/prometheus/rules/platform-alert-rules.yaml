@@ -1,0 +1,148 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: enterprise-platform-alerts
+  namespace: observability-system
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: enterprise-devops-platform
+spec:
+  groups:
+    - name: enterprise.nodes
+      rules:
+        - alert: NodeCPUHigh
+          expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+          for: 10m
+          labels:
+            severity: warning
+            category: nodes
+          annotations:
+            summary: Node CPU is above 85%
+            description: Node {{ $labels.instance }} has sustained high CPU usage.
+        - alert: NodeMemoryHigh
+          expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+            category: nodes
+          annotations:
+            summary: Node memory is above 85%
+            description: Node {{ $labels.instance }} has sustained high memory usage.
+        - alert: NodeDiskHigh
+          expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|iso9660"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|iso9660"})) * 100 > 85
+          for: 15m
+          labels:
+            severity: warning
+            category: disk
+          annotations:
+            summary: Node disk usage is above 85%
+            description: Node {{ $labels.instance }} filesystem {{ $labels.mountpoint }} is running low on space.
+        - alert: NodeFilesystemReadOnly
+          expr: node_filesystem_readonly{fstype!~"tmpfs|overlay|squashfs|iso9660"} == 1
+          for: 5m
+          labels:
+            severity: critical
+            category: disk
+          annotations:
+            summary: Node filesystem is read-only
+            description: Node {{ $labels.instance }} filesystem {{ $labels.mountpoint }} is mounted read-only.
+
+    - name: enterprise.pods-containers
+      rules:
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+            category: pods
+          annotations:
+            summary: Pod container is restarting frequently
+            description: Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 15 minutes.
+        - alert: PodPendingTooLong
+          expr: kube_pod_status_phase{phase="Pending"} == 1
+          for: 10m
+          labels:
+            severity: warning
+            category: pods
+          annotations:
+            summary: Pod has been pending too long
+            description: Pod {{ $labels.namespace }}/{{ $labels.pod }} has been pending for more than 10 minutes.
+        - alert: ContainerCPUThrottlingHigh
+          expr: sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total{container!="",container!="POD"}[5m])) / sum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total{container!="",container!="POD"}[5m])) > 0.25
+          for: 15m
+          labels:
+            severity: warning
+            category: containers
+          annotations:
+            summary: Container CPU throttling is high
+            description: Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} is CPU throttled.
+        - alert: ContainerMemoryNearLimit
+          expr: max by (namespace, pod, container) (container_memory_working_set_bytes{container!="",container!="POD"}) / max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"} > 0) > 0.90
+          for: 10m
+          labels:
+            severity: warning
+            category: containers
+          annotations:
+            summary: Container memory is near its limit
+            description: Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} is above 90% of its memory limit.
+
+    - name: enterprise.deployments-namespaces
+      rules:
+        - alert: DeploymentReplicasUnavailable
+          expr: kube_deployment_status_replicas_available / kube_deployment_spec_replicas < 0.8
+          for: 10m
+          labels:
+            severity: warning
+            category: deployments
+          annotations:
+            summary: Deployment has unavailable replicas
+            description: Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has fewer than 80% replicas available.
+        - alert: DeploymentGenerationMismatch
+          expr: kube_deployment_status_observed_generation != kube_deployment_metadata_generation
+          for: 10m
+          labels:
+            severity: warning
+            category: deployments
+          annotations:
+            summary: Deployment rollout is not observed
+            description: Deployment {{ $labels.namespace }}/{{ $labels.deployment }} controller has not observed the latest generation.
+        - alert: NamespacePodCountHigh
+          expr: sum by (namespace) (kube_pod_status_phase{phase=~"Running|Pending"}) > 100
+          for: 15m
+          labels:
+            severity: warning
+            category: namespaces
+          annotations:
+            summary: Namespace has a high pod count
+            description: Namespace {{ $labels.namespace }} has more than 100 running or pending pods.
+
+    - name: enterprise.ingress-api
+      rules:
+        - alert: IngressHighErrorRate
+          expr: sum by (ingress, namespace) (rate(nginx_ingress_controller_requests{status=~"5.."}[5m])) / sum by (ingress, namespace) (rate(nginx_ingress_controller_requests[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: critical
+            category: ingress
+          annotations:
+            summary: Ingress 5xx error rate is high
+            description: Ingress {{ $labels.namespace }}/{{ $labels.ingress }} has more than 5% 5xx responses.
+        - alert: IngressHighLatencyP95
+          expr: histogram_quantile(0.95, sum by (le, ingress, namespace) (rate(nginx_ingress_controller_request_duration_seconds_bucket[5m]))) > 1
+          for: 10m
+          labels:
+            severity: warning
+            category: api-latency
+          annotations:
+            summary: Ingress p95 latency is high
+            description: Ingress {{ $labels.namespace }}/{{ $labels.ingress }} p95 latency is above 1 second.
+        - alert: BackendAPILatencyHigh
+          expr: histogram_quantile(0.95, sum by (le, path) (rate(backend_api_http_request_duration_seconds_bucket{path=~"/api/.*"}[5m]))) > 0.75
+          for: 10m
+          labels:
+            severity: warning
+            category: api-latency
+          annotations:
+            summary: Backend API p95 latency is high
+            description: Backend API path {{ $labels.path }} p95 latency is above 750ms.
+

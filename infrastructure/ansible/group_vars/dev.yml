@@ -1,0 +1,5 @@
+---
+platform_environment: dev
+jenkins_http_port: 8080
+harbor_hostname: harbor-dev.example.com
+

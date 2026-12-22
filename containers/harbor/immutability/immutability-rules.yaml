@@ -1,0 +1,70 @@
+# Harbor tag immutability desired state.
+#
+# Immutable tags prevent overwriting released artifacts. Keep only operational
+# convenience tags mutable, such as environment latest tags.
+
+immutability_rules:
+  - project: enterprise-devops
+    enabled: true
+    rules:
+      - name: immutable-release-and-build-tags
+        repositories: "**"
+        tags:
+          matching:
+            - "main-*"
+            - "release-*"
+            - "prod-*"
+            - "v*"
+      - name: allow-environment-latest-tags-to-move
+        repositories: "**"
+        tags:
+          excluding:
+            - "dev-latest"
+            - "staging-latest"
+            - "prod-latest"
+
+  - project: platform-services
+    enabled: true
+    rules:
+      - name: immutable-versioned-platform-tags
+        repositories: "**"
+        tags:
+          matching:
+            - "v*"
+            - "release-*"
+
+  - project: base-images
+    enabled: true
+    rules:
+      - name: immutable-approved-base-images
+        repositories: "**"
+        tags:
+          matching:
+            - "*-approved"
+            - "*-<patch-date>"
+            - "v*"
+
+  - project: security-tools
+    enabled: true
+    rules:
+      - name: immutable-security-tool-tags
+        repositories: "**"
+        tags:
+          matching:
+            - "stable"
+            - "v*"
+
+  - project: observability
+    enabled: true
+    rules:
+      - name: immutable-observability-tags
+        repositories: "**"
+        tags:
+          matching:
+            - "stable"
+            - "v*"
+
+  - project: sandbox
+    enabled: false
+    rules: []
+

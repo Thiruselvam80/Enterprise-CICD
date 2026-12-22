@@ -1,0 +1,24 @@
+Payment service has been installed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Service: {{ include "payment-service.fullname" . }}
+
+Health endpoint:
+  /health
+
+Readiness endpoint:
+  /ready
+
+Metrics endpoint:
+  /metrics
+
+{{- if .Values.ingress.enabled }}
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  - {{ .host }}
+{{- end }}
+{{- else }}
+Ingress is disabled by default because this service should usually remain internal.
+{{- end }}
+

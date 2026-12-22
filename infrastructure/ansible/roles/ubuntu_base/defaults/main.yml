@@ -1,0 +1,11 @@
+---
+ubuntu_base_update_cache: true
+ubuntu_base_upgrade_packages: false
+ubuntu_base_timezone: "{{ platform_timezone | default('UTC') }}"
+ubuntu_base_packages: []
+ubuntu_base_sysctl_settings:
+  net.ipv4.ip_forward: "1"
+  net.bridge.bridge-nf-call-iptables: "1"
+  net.bridge.bridge-nf-call-ip6tables: "1"
+  vm.swappiness: "10"
+

@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: enterprise-application-services
+  namespace: observability-system
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: enterprise-devops-platform
+spec:
+  namespaceSelector:
+    matchNames:
+      - apps-prod
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - frontend
+          - backend-api
+          - payment-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: false
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: enterprise-ingress-nginx
+  namespace: observability-system
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: enterprise-devops-platform
+spec:
+  namespaceSelector:
+    matchNames:
+      - ingress-system
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ingress-nginx
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+

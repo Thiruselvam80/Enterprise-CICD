@@ -1,0 +1,6 @@
+# Reference copy of the production kube-prometheus-stack values.
+# The GitOps source of truth is:
+# gitops/environments/prod/platform/observability/kube-prometheus-stack-values.yaml
+
+sourceOfTruth: gitops/environments/prod/platform/observability/kube-prometheus-stack-values.yaml
+

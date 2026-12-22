@@ -1,0 +1,46 @@
+# Harbor image signing desired state.
+#
+# Use Cosign for OCI image signing. Do not store signing keys in this repository;
+# keep keys in Vault, KMS, HSM, or use keyless signing with enterprise identity.
+
+image_signing:
+  provider: cosign
+  notary_v1_enabled: false
+  key_storage: vault_or_kms
+  require_signatures_for_pull: true
+  required_projects:
+    - enterprise-devops
+    - platform-services
+    - base-images
+    - security-tools
+    - observability
+  optional_projects:
+    - sandbox
+  signing_workflow:
+    - build_image
+    - scan_image_with_trivy
+    - push_image_to_harbor
+    - sign_image_by_digest_with_cosign
+    - push_cosign_signature_to_harbor
+    - verify_signature_before_gitops_promotion
+  required_annotations:
+    - git.repository
+    - git.revision
+    - ci.pipeline
+    - ci.build_url
+    - image.created
+    - image.digest
+  verification_policy:
+    reject_unsigned_images: true
+    reject_unknown_signers: true
+    verify_by_digest: true
+    allow_tag_only_deployments: false
+  key_rotation:
+    signing_key_rotation_days: 180
+    emergency_revocation_supported: true
+    revoked_keys_block_new_deployments: true
+  audit:
+    retain_signature_events_days: 365
+    export_to_siem: true
+    alert_on_unsigned_push_attempts: true
+

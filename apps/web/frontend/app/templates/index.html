@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Enterprise DevOps Platform</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        color: #182026;
+        background: #f5f7fa;
+      }
+      main {
+        max-width: 960px;
+        margin: 48px auto;
+        padding: 0 24px;
+      }
+      section {
+        background: #ffffff;
+        border: 1px solid #d8dee6;
+        border-radius: 8px;
+        padding: 28px;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 32px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: 12px 20px;
+      }
+      dt {
+        font-weight: 700;
+      }
+      dd {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Enterprise DevOps Platform</h1>
+        <dl>
+          <dt>Service</dt>
+          <dd>{{ service_name }}</dd>
+          <dt>Environment</dt>
+          <dd>{{ environment }}</dd>
+          <dt>Backend API</dt>
+          <dd>{{ backend_api_url }}</dd>
+          <dt>Backend Status</dt>
+          <dd>{{ backend_status }}</dd>
+        </dl>
+      </section>
+    </main>
+  </body>
+</html>
+

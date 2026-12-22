@@ -1,0 +1,16 @@
+image:
+  repository: harbor.example.com/enterprise-devops/payment-service
+  tag: CHANGE_ME
+
+config:
+  ENVIRONMENT: production
+  PAYMENT_PROVIDER: mock
+
+ingress:
+  enabled: false
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 12
+

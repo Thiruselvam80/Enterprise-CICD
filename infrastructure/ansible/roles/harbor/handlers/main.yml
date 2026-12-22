@@ -1,0 +1,12 @@
+---
+- name: Reconfigure harbor
+  ansible.builtin.command: ./prepare
+  args:
+    chdir: "{{ harbor_installer_dir }}"
+  notify: Restart harbor
+
+- name: Restart harbor
+  community.docker.docker_compose_v2:
+    project_src: "{{ harbor_installer_dir }}"
+    state: restarted
+

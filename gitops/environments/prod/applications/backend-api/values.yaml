@@ -1,0 +1,26 @@
+image:
+  repository: harbor.example.com/enterprise-devops/backend-api
+  tag: CHANGE_ME
+
+config:
+  ENVIRONMENT: production
+  PAYMENT_SERVICE_URL: http://payment-service:8001
+  PAYMENT_SERVICE_REQUIRED: "true"
+
+ingress:
+  enabled: true
+  hosts:
+    - host: api.example.com
+      paths:
+        - path: /api/v1
+          pathType: Prefix
+  tls:
+    - secretName: backend-api-tls
+      hosts:
+        - api.example.com
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+

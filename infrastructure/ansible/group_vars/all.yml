@@ -1,0 +1,49 @@
+---
+platform_project_name: enterprise-devops
+platform_environment: prod
+platform_timezone: UTC
+
+apt_cache_valid_time: 3600
+
+ubuntu_base_packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - software-properties-common
+  - unzip
+  - jq
+  - git
+  - vim
+  - htop
+  - net-tools
+  - chrony
+  - unattended-upgrades
+
+docker_users:
+  - ubuntu
+
+kubernetes_apt_channel: "v1.36"
+kubectl_version: "1.36.0-1.1"
+
+helm_apt_channel: stable
+
+jenkins_http_port: 8080
+jenkins_java_opts: "-Djava.awt.headless=true -Xms1024m -Xmx2048m"
+
+node_exporter_version: "1.8.2"
+fluent_bit_enabled: true
+
+vault_version: "1.17.2"
+vault_cluster_name: "enterprise-vault"
+vault_tls_disable: false
+vault_api_addr: "https://{{ inventory_hostname }}:8200"
+vault_cluster_addr: "https://{{ inventory_hostname }}:8201"
+
+harbor_version: "2.11.1"
+harbor_hostname: "harbor.example.com"
+harbor_data_volume: /data/harbor
+harbor_admin_password: "{{ lookup('env', 'HARBOR_ADMIN_PASSWORD') | default('CHANGE_ME_SET_IN_VAULT', true) }}"
+harbor_database_password: "{{ lookup('env', 'HARBOR_DATABASE_PASSWORD') | default('CHANGE_ME_SET_IN_VAULT', true) }}"
+

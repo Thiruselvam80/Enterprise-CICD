@@ -1,0 +1,49 @@
+# Isolated smoke-test network. No host ports or production credentials.
+services:
+  payment-service:
+    build: ../apps/services/payment-service
+    image: enterprise-local/payment-service:smoke
+  backend-api:
+    build: ../apps/apis/backend-api
+    image: enterprise-local/backend-api:smoke
+    environment:
+      PAYMENT_SERVICE_REQUIRED: "true"
+    depends_on:
+      payment-service:
+        condition: service_healthy
+  frontend:
+    build: ../apps/web/frontend
+    image: enterprise-local/frontend:smoke
+    depends_on:
+      backend-api:
+        condition: service_healthy
+    volumes:
+      - ./smoke.py:/tests/smoke.py:ro
+      - ./check_monitoring.py:/tests/check_monitoring.py:ro
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.17.0-distroless
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: [monitoring]
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ['test -n "$$GF_SECURITY_ADMIN_PASSWORD" && exec /run.sh']
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${LOCAL_GRAFANA_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./monitoring/datasources.yaml:/etc/grafana/provisioning/datasources/local.yaml:ro
+      - ./monitoring/dashboards.yaml:/etc/grafana/provisioning/dashboards/local.yaml:ro
+      - ../observability/grafana/dashboards:/dashboards:ro
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: [logging]
+    command: [-config.file=/config/loki-config.yaml]
+    volumes:
+      - ../observability/logging:/config:ro
+    tmpfs:
+      - /var/loki:uid=10001,gid=10001

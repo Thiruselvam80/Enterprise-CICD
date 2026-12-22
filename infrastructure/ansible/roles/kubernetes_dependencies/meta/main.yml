@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: kubernetes_dependencies
+  author: platform-engineering
+  description: Prepares Ubuntu hosts for Kubernetes using kubelet, kubeadm, CNI, sysctl, and containerd settings.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies:
+  - role: docker
+

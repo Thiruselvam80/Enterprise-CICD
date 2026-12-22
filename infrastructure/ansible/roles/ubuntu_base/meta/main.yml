@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: ubuntu_base
+  author: platform-engineering
+  description: Baseline Ubuntu server hardening and common package setup.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []
+

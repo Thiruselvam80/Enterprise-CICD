@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: enterprise-argocd-sync-policy-reference
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: enterprise-argocd-sync-policy-reference
+    app.kubernetes.io/part-of: enterprise-devops-platform
+data:
+  policy.yaml: |
+    default_application_sync_policy:
+      automated:
+        prune: true
+        selfHeal: true
+        allowEmpty: false
+      syncOptions:
+        CreateNamespace: true
+        PrunePropagationPolicy: foreground
+        PruneLast: true
+        ApplyOutOfSyncOnly: true
+        RespectIgnoreDifferences: true
+        ServerSideApply: true
+      retry:
+        limit: 5
+        backoff:
+          duration: 10s
+          factor: 2
+          maxDuration: 3m
+
+    production_guardrails:
+      - Deploy only immutable image tags from Harbor.
+      - Do not manually edit live Kubernetes resources.
+      - Revert Git to rollback production.
+      - Keep automated pruning enabled, but never allow empty applications.
+      - Review AppProject source and destination boundaries before onboarding new apps.
+      - Use sync waves for dependency order.
+      - Use ArgoCD application health before promoting to the next environment.
+

@@ -1,0 +1,63 @@
+---
+- name: Install Jenkins prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - fontconfig
+      - openjdk-17-jre
+    state: present
+    update_cache: true
+
+- name: Install Jenkins repository signing key
+  ansible.builtin.get_url:
+    url: "{{ jenkins_apt_key_url }}"
+    dest: /usr/share/keyrings/jenkins-keyring.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Jenkins apt repository
+  ansible.builtin.apt_repository:
+    repo: "{{ jenkins_apt_repo }}"
+    filename: jenkins
+    state: present
+
+- name: Install Jenkins packages
+  ansible.builtin.apt:
+    name: "{{ jenkins_packages }}"
+    state: present
+    update_cache: true
+  notify: Restart jenkins
+
+- name: Configure Jenkins HTTP port
+  ansible.builtin.lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^HTTP_PORT='
+    line: "HTTP_PORT={{ jenkins_http_port }}"
+    create: false
+  notify: Restart jenkins
+
+- name: Configure Jenkins Java options
+  ansible.builtin.lineinfile:
+    path: /etc/default/jenkins
+    regexp: '^JAVA_ARGS='
+    line: 'JAVA_ARGS="{{ jenkins_java_opts }}"'
+    create: false
+  notify: Restart jenkins
+
+- name: Ensure Jenkins home ownership
+  ansible.builtin.file:
+    path: "{{ jenkins_home }}"
+    state: directory
+    owner: jenkins
+    group: "{{ jenkins_admin_group }}"
+    mode: "0750"
+
+- name: Ensure Jenkins service is enabled
+  ansible.builtin.service:
+    name: "{{ jenkins_service_name }}"
+    enabled: true
+    state: started
+

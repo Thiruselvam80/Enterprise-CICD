@@ -1,0 +1,115 @@
+# Harbor replication desired state.
+#
+# Use scheduled/manual replication for signed artifacts so images and Cosign
+# signatures replicate together predictably.
+
+replication_endpoints:
+  - name: harbor-dr
+    provider: harbor
+    url: https://harbor-dr.example.com
+    credential_source: vault
+    credential_reference: secret/harbor/replication-dr-push
+    verify_remote_cert: true
+
+  - name: harbor-edge
+    provider: harbor
+    url: https://harbor-edge.example.com
+    credential_source: vault
+    credential_reference: secret/harbor/replication-edge-push
+    verify_remote_cert: true
+
+  - name: upstream-dockerhub
+    provider: docker-hub
+    url: https://registry-1.docker.io
+    credential_source: vault
+    credential_reference: secret/harbor/upstream-dockerhub-readonly
+    verify_remote_cert: true
+
+replication_rules:
+  - name: enterprise-devops-prod-to-dr
+    description: Replicate production application images and Cosign signatures to DR Harbor.
+    direction: push
+    source_registry: local
+    target_registry: harbor-dr
+    trigger:
+      type: scheduled
+      cron: "0 1 * * *"
+    filters:
+      projects:
+        - enterprise-devops
+      repositories:
+        - "**"
+      tags:
+        - "prod-*"
+        - "release-*"
+        - "v*"
+    replicate_deletion: false
+    override_existing: false
+    include_cosign_signatures: true
+
+  - name: platform-services-to-dr
+    description: Replicate platform and runner images to DR Harbor.
+    direction: push
+    source_registry: local
+    target_registry: harbor-dr
+    trigger:
+      type: scheduled
+      cron: "30 1 * * *"
+    filters:
+      projects:
+        - platform-services
+      repositories:
+        - "**"
+      tags:
+        - "stable"
+        - "v*"
+        - "release-*"
+    replicate_deletion: false
+    override_existing: false
+    include_cosign_signatures: true
+
+  - name: base-images-to-dr-and-edge
+    description: Replicate approved base images to DR and edge Harbor instances.
+    direction: push
+    source_registry: local
+    target_registries:
+      - harbor-dr
+      - harbor-edge
+    trigger:
+      type: scheduled
+      cron: "0 2 * * 0"
+    filters:
+      projects:
+        - base-images
+      repositories:
+        - "**"
+      tags:
+        - "*-approved"
+        - "v*"
+    replicate_deletion: false
+    override_existing: false
+    include_cosign_signatures: true
+
+  - name: mirror-approved-upstream-base-images
+    description: Pull curated upstream base images into the internal base-images project.
+    direction: pull
+    source_registry: upstream-dockerhub
+    target_registry: local
+    trigger:
+      type: scheduled
+      cron: "0 3 * * 0"
+    filters:
+      projects:
+        - library
+      repositories:
+        - "python"
+        - "alpine"
+      tags:
+        - "3.12-slim"
+        - "3.11-slim"
+        - "3.20"
+    target_project: base-images
+    replicate_deletion: false
+    override_existing: false
+    include_cosign_signatures: false
+

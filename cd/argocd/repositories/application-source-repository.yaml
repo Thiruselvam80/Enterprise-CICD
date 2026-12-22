@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-enterprise-cicd
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+    app.kubernetes.io/part-of: enterprise-devops-platform
+type: Opaque
+stringData:
+  type: git
+  name: enterprise-cicd
+  url: https://github.com/Thiruselvam80/Enterprise-CICD.git
+

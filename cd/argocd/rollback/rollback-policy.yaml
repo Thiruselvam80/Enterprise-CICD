@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: enterprise-argocd-rollback-policy
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: enterprise-argocd-rollback-policy
+    app.kubernetes.io/part-of: enterprise-devops-platform
+data:
+  rollback.yaml: |
+    rollback_strategy: git_revert_first
+    production_rule: never_patch_live_cluster_for_normal_rollback
+
+    preferred_flow:
+      - identify_bad_release
+      - revert_gitops_commit
+      - open_pull_request
+      - approve_pull_request
+      - merge_to_protected_branch
+      - allow_argocd_to_sync_previous_state
+      - validate_application_health
+
+    emergency_flow:
+      - run_argocd_application_rollback_only_if_git_revert_is_too_slow
+      - immediately_follow_with_git_commit_matching_the_emergency_state
+      - document_incident_and_root_cause
+
+    rollback_targets:
+      - frontend-prod
+      - backend-api-prod
+      - payment-service-prod
+
+    audit_requirements:
+      - rollback_commit_sha
+      - previous_image_tag
+      - restored_image_tag
+      - approver
+      - incident_reference
+      - validation_result
+

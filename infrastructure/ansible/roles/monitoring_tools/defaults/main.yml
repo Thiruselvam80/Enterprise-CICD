@@ -1,0 +1,13 @@
+---
+node_exporter_version: "1.8.2"
+node_exporter_user: node_exporter
+node_exporter_group: node_exporter
+node_exporter_port: 9100
+node_exporter_install_dir: /usr/local/bin
+node_exporter_textfile_dir: /var/lib/node_exporter/textfile_collector
+fluent_bit_enabled: true
+fluent_bit_apt_key_url: https://packages.fluentbit.io/fluentbit.key
+fluent_bit_apt_keyring: /usr/share/keyrings/fluentbit.asc
+fluent_bit_apt_repo: "deb [signed-by={{ fluent_bit_apt_keyring }}] https://packages.fluentbit.io/ubuntu/{{ ansible_distribution_release }} {{ ansible_distribution_release }} main"
+fluent_bit_loki_host: loki.observability-system.svc.cluster.local
+fluent_bit_loki_port: 3100

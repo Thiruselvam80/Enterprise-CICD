@@ -1,0 +1,14 @@
+@Library('enterprise-devops-shared') _
+
+enterpriseMicroservicePipeline(
+    serviceName: 'CHANGE_ME_SERVICE_NAME',
+    servicePath: 'CHANGE_ME_SERVICE_PATH',
+    imageName: 'CHANGE_ME_IMAGE_NAME',
+    sonarProjectKey: 'CHANGE_ME_SONAR_PROJECT_KEY',
+    harborRegistry: 'harbor.example.com',
+    harborProject: 'enterprise-devops',
+    gitopsRepoUrl: 'git@github.com:Thiruselvam80/Enterprise-CICD.git',
+    gitopsBranch: 'main',
+    slackChannel: '#devops-alerts'
+)
+

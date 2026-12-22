@@ -1,0 +1,17 @@
+---
+harbor_version: "2.11.1"
+harbor_install_root: /opt/harbor
+harbor_installer_dir: "{{ harbor_install_root }}/harbor"
+harbor_hostname: harbor.example.com
+harbor_http_port: 80
+harbor_https_enabled: true
+harbor_https_port: 443
+harbor_certificate: /etc/harbor/tls/harbor.crt
+harbor_private_key: /etc/harbor/tls/harbor.key
+harbor_data_volume: /data/harbor
+harbor_admin_password: CHANGE_ME_SET_IN_VAULT
+harbor_database_password: CHANGE_ME_SET_IN_VAULT
+harbor_enable_trivy: true
+harbor_external_url: "https://{{ harbor_hostname }}"
+harbor_installer_url: "https://github.com/goharbor/harbor/releases/download/v{{ harbor_version }}/harbor-online-installer-v{{ harbor_version }}.tgz"
+

@@ -1,0 +1,12 @@
+---
+kubernetes_apt_channel: "v1.36"
+kubernetes_apt_key_url: "https://pkgs.k8s.io/core:/stable:/{{ kubernetes_apt_channel }}/deb/Release.key"
+kubernetes_apt_repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/{{ kubernetes_apt_channel }}/deb/ /"
+kubernetes_packages:
+  - kubelet
+  - kubeadm
+  - kubernetes-cni
+kubernetes_hold_packages: true
+kubernetes_disable_swap: true
+containerd_config_path: /etc/containerd/config.toml
+

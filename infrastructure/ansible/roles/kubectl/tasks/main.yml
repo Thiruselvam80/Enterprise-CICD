@@ -1,0 +1,47 @@
+---
+- name: Ensure Kubernetes apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download Kubernetes repository signing key
+  ansible.builtin.get_url:
+    url: "{{ kubectl_apt_key_url }}"
+    dest: /tmp/kubernetes-release.key
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Kubernetes repository signing key
+  ansible.builtin.command: gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg /tmp/kubernetes-release.key
+  args:
+    creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+- name: Configure Kubernetes apt repository
+  ansible.builtin.apt_repository:
+    repo: "{{ kubectl_apt_repo }}"
+    filename: kubernetes
+    state: present
+
+- name: Install kubectl
+  ansible.builtin.apt:
+    name: "{{ kubectl_package_name }}={{ kubectl_version }}"
+    state: present
+    update_cache: true
+  register: kubectl_install
+  ignore_errors: true
+
+- name: Install kubectl without explicit version when pinned version is unavailable
+  ansible.builtin.apt:
+    name: "{{ kubectl_package_name }}"
+    state: present
+    update_cache: true
+  when: kubectl_install is failed
+
+- name: Hold kubectl package
+  ansible.builtin.dpkg_selections:
+    name: "{{ kubectl_package_name }}"
+    selection: hold

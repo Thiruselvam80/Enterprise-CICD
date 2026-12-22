@@ -1,0 +1,154 @@
+# Harbor repository catalog.
+#
+# Harbor creates repositories when the first artifact is pushed. This catalog
+# defines the approved repository names, ownership, tag strategy, and expected
+# pipeline source for enterprise governance.
+
+repositories:
+  - project: enterprise-devops
+    name: frontend
+    description: Flask frontend service image.
+    source_path: apps/web/frontend
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "main-<git-sha>-<build-number>"
+        - "release-<semver>"
+        - "prod-<semver>"
+      mutable_patterns:
+        - "dev-latest"
+        - "staging-latest"
+        - "prod-latest"
+    required_metadata:
+      - org.opencontainers.image.revision
+      - org.opencontainers.image.source
+      - org.opencontainers.image.created
+
+  - project: enterprise-devops
+    name: backend-api
+    description: FastAPI backend API service image.
+    source_path: apps/apis/backend-api
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "main-<git-sha>-<build-number>"
+        - "release-<semver>"
+        - "prod-<semver>"
+      mutable_patterns:
+        - "dev-latest"
+        - "staging-latest"
+        - "prod-latest"
+    required_metadata:
+      - org.opencontainers.image.revision
+      - org.opencontainers.image.source
+      - org.opencontainers.image.created
+
+  - project: enterprise-devops
+    name: payment-service
+    description: FastAPI payment authorization service image.
+    source_path: apps/services/payment-service
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "main-<git-sha>-<build-number>"
+        - "release-<semver>"
+        - "prod-<semver>"
+      mutable_patterns:
+        - "dev-latest"
+        - "staging-latest"
+        - "prod-latest"
+    required_metadata:
+      - org.opencontainers.image.revision
+      - org.opencontainers.image.source
+      - org.opencontainers.image.created
+
+  - project: platform-services
+    name: jenkins-agent-python
+    description: Hardened Jenkins build agent with Python and Docker tooling.
+    source_path: containers/docker/service-images/jenkins-agent-python
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "v<semver>"
+        - "release-<date>"
+      mutable_patterns:
+        - "stable"
+
+  - project: platform-services
+    name: terraform-runner
+    description: CI runner image for Terraform validation and execution.
+    source_path: containers/docker/service-images/terraform-runner
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "v<semver>"
+      mutable_patterns:
+        - "stable"
+
+  - project: platform-services
+    name: ansible-runner
+    description: CI runner image for Ansible playbooks and linting.
+    source_path: containers/docker/service-images/ansible-runner
+    owner_team: platform-engineering
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "v<semver>"
+      mutable_patterns:
+        - "stable"
+
+  - project: base-images
+    name: python
+    description: Enterprise-approved Python base images.
+    source_path: containers/docker/base-images/python
+    owner_team: security
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "3.12-slim-<patch-date>"
+        - "3.11-slim-<patch-date>"
+      mutable_patterns:
+        - "3.12-slim-approved"
+        - "3.11-slim-approved"
+
+  - project: base-images
+    name: alpine
+    description: Enterprise-approved Alpine base images.
+    source_path: containers/docker/base-images/alpine
+    owner_team: security
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "<version>-<patch-date>"
+      mutable_patterns:
+        - "approved"
+
+  - project: security-tools
+    name: trivy
+    description: Approved Trivy scanner image.
+    source_path: security/trivy
+    owner_team: security
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "v<semver>"
+      mutable_patterns:
+        - "stable"
+
+  - project: observability
+    name: fluent-bit
+    description: Approved Fluent Bit collector image.
+    source_path: observability/fluent-bit
+    owner_team: sre
+    tag_strategy:
+      immutable: true
+      required_patterns:
+        - "v<semver>"
+      mutable_patterns:
+        - "stable"
+

@@ -1,0 +1,13 @@
+apiVersion: v2
+name: backend-api
+description: Production Helm chart for the FastAPI backend API service.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - fastapi
+  - api
+  - enterprise-devops
+maintainers:
+  - name: platform-engineering
+

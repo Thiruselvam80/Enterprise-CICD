@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: jenkins
+  author: platform-engineering
+  description: Installs and configures Jenkins controller on Ubuntu.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []
+

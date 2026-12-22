@@ -1,0 +1,155 @@
+# Harbor robot account desired state.
+#
+# Secrets are intentionally not stored here. Generate robot account secrets in
+# Harbor and store them in Vault/Jenkins credentials.
+
+robot_accounts:
+  - name: robot$jenkins-enterprise-devops-push
+    scope: project
+    project: enterprise-devops
+    description: Jenkins CI publisher for application service images.
+    expires_in_days: 90
+    rotation_policy: rotate_before_expiry
+    permissions:
+      repositories:
+        - list
+        - pull
+        - push
+      artifacts:
+        - read
+        - list
+      tags:
+        - create
+        - list
+      scans:
+        - create
+    denied_permissions:
+      - delete_repository
+      - delete_artifact
+      - delete_tag
+
+  - name: robot$argocd-enterprise-devops-pull
+    scope: project
+    project: enterprise-devops
+    description: Pull-only runtime access for ArgoCD/Kubernetes image pulls.
+    expires_in_days: 180
+    rotation_policy: rotate_before_expiry
+    permissions:
+      repositories:
+        - list
+        - pull
+      artifacts:
+        - read
+        - list
+      tags:
+        - list
+    denied_permissions:
+      - push_repository
+      - delete_repository
+      - delete_artifact
+      - create_tag
+      - delete_tag
+
+  - name: robot$jenkins-platform-services-push
+    scope: project
+    project: platform-services
+    description: Jenkins publisher for platform service and runner images.
+    expires_in_days: 90
+    rotation_policy: rotate_before_expiry
+    permissions:
+      repositories:
+        - list
+        - pull
+        - push
+      artifacts:
+        - read
+        - list
+      tags:
+        - create
+        - list
+      scans:
+        - create
+    denied_permissions:
+      - delete_repository
+      - delete_artifact
+      - delete_tag
+
+  - name: robot$base-image-builder
+    scope: project
+    project: base-images
+    description: Controlled publisher for hardened base images.
+    expires_in_days: 60
+    rotation_policy: rotate_before_expiry
+    permissions:
+      repositories:
+        - list
+        - pull
+        - push
+      artifacts:
+        - read
+        - list
+      tags:
+        - create
+        - list
+      scans:
+        - create
+    denied_permissions:
+      - delete_repository
+      - delete_artifact
+      - delete_tag
+
+  - name: robot$security-scanner-read
+    scope: system
+    description: Read and scan access for enterprise security automation.
+    expires_in_days: 90
+    rotation_policy: rotate_before_expiry
+    cover_all_projects: false
+    projects:
+      - enterprise-devops
+      - platform-services
+      - base-images
+      - security-tools
+      - observability
+    permissions:
+      repositories:
+        - list
+        - pull
+      artifacts:
+        - read
+        - list
+      scans:
+        - create
+    denied_permissions:
+      - push_repository
+      - delete_repository
+      - delete_artifact
+      - delete_tag
+
+  - name: robot$replication-dr-push
+    scope: system
+    description: Scoped account used by replication jobs to push approved images to DR Harbor.
+    expires_in_days: 90
+    rotation_policy: rotate_before_expiry
+    cover_all_projects: false
+    projects:
+      - enterprise-devops
+      - platform-services
+      - base-images
+      - security-tools
+      - observability
+    permissions:
+      repositories:
+        - list
+        - pull
+        - push
+      artifacts:
+        - read
+        - list
+      tags:
+        - create
+        - list
+    denied_permissions:
+      - delete_repository
+      - delete_artifact
+      - delete_tag
+

@@ -1,0 +1,9 @@
+---
+- name: Configure Vault servers
+  hosts: vault_servers
+  become: true
+  gather_facts: true
+  roles:
+    - role: ubuntu_base
+    - role: vault
+

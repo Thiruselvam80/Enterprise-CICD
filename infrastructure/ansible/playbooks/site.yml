@@ -1,0 +1,14 @@
+---
+- import_playbook: ubuntu-servers.yml
+
+- import_playbook: docker.yml
+
+- import_playbook: kubernetes-dependencies.yml
+
+- import_playbook: jenkins.yml
+
+- import_playbook: vault.yml
+
+- import_playbook: harbor.yml
+
+- import_playbook: monitoring-tools.yml

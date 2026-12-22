@@ -1,0 +1,91 @@
+aws_region   = "us-east-1"
+project_name = "enterprise-devops"
+environment  = "prod"
+owner        = "platform-engineering"
+cost_center  = "devops"
+
+vpc_cidr = "10.40.0.0/16"
+
+availability_zones = [
+  "us-east-1a",
+  "us-east-1b",
+  "us-east-1c"
+]
+
+public_subnets = {
+  public-a = "10.40.0.0/20"
+  public-b = "10.40.16.0/20"
+  public-c = "10.40.32.0/20"
+}
+
+private_subnets = {
+  private-a = "10.40.48.0/20"
+  private-b = "10.40.64.0/20"
+  private-c = "10.40.80.0/20"
+}
+
+database_subnets = {
+  database-a = "10.40.96.0/20"
+  database-b = "10.40.112.0/20"
+  database-c = "10.40.128.0/20"
+}
+
+cluster_version = "1.36"
+
+node_groups = {
+  system = {
+    instance_types = ["t3.large"]
+    capacity_type  = "ON_DEMAND"
+    desired_size   = 3
+    min_size       = 3
+    max_size       = 6
+    labels = {
+      workload = "system"
+    }
+  }
+  applications = {
+    instance_types = ["m6i.large"]
+    capacity_type  = "ON_DEMAND"
+    desired_size   = 3
+    min_size       = 3
+    max_size       = 12
+    labels = {
+      workload = "applications"
+    }
+  }
+}
+
+vm_instances = {}
+vm_ingress_rules = []
+
+alb_certificate_arn      = "arn:aws:acm:us-east-1:123456789012:certificate/replace-me"
+alb_ingress_cidr_blocks = ["0.0.0.0/0"]
+
+storage_buckets = {
+  artifacts = {
+    name                       = "enterprise-devops-prod-artifacts-example"
+    versioning_enabled         = true
+    force_destroy              = false
+    noncurrent_expiration_days = 365
+  }
+  logs = {
+    name                       = "enterprise-devops-prod-logs-example"
+    versioning_enabled         = true
+    force_destroy              = false
+    noncurrent_expiration_days = 365
+  }
+  backups = {
+    name                       = "enterprise-devops-prod-backups-example"
+    versioning_enabled         = true
+    force_destroy              = false
+    noncurrent_expiration_days = 730
+  }
+}
+
+enable_efs = true
+
+tags = {
+  Compliance = "internal"
+  Criticality = "high"
+}
+

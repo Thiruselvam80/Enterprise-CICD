@@ -1,0 +1,13 @@
+---
+jenkins_apt_key_url: https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+jenkins_apt_repo: "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"
+jenkins_packages:
+  - fontconfig
+  - openjdk-17-jre
+  - jenkins
+jenkins_service_name: jenkins
+jenkins_http_port: 8080
+jenkins_java_opts: "-Djava.awt.headless=true -Xms1024m -Xmx2048m"
+jenkins_home: /var/lib/jenkins
+jenkins_admin_group: jenkins
+

@@ -1,0 +1,11 @@
+aws_region        = "us-east-1"
+project_name      = "enterprise-devops"
+environment       = "shared"
+state_bucket_name = "enterprise-devops-terraform-state-example"
+lock_table_name   = "enterprise-devops-terraform-locks"
+
+tags = {
+  Owner      = "platform-engineering"
+  CostCenter = "devops"
+}
+

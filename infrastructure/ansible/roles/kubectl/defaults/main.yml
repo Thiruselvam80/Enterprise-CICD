@@ -1,0 +1,6 @@
+---
+kubectl_apt_channel: "{{ kubernetes_apt_channel | default('v1.36') }}"
+kubectl_apt_key_url: "https://pkgs.k8s.io/core:/stable:/{{ kubectl_apt_channel }}/deb/Release.key"
+kubectl_apt_repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/{{ kubectl_apt_channel }}/deb/ /"
+kubectl_version: "1.36.0-1.1"
+kubectl_package_name: kubectl

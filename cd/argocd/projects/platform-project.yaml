@@ -1,0 +1,77 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: platform
+    app.kubernetes.io/part-of: enterprise-devops-platform
+spec:
+  description: Platform services and shared cluster tooling managed through GitOps.
+
+  sourceRepos:
+    - https://github.com/Thiruselvam80/Enterprise-CICD.git
+    - git@github.com:Thiruselvam80/Enterprise-CICD.git
+    - https://prometheus-community.github.io/helm-charts
+    - https://charts.external-secrets.io
+    - https://argoproj.github.io/argo-helm
+    - https://helm.releases.hashicorp.com
+
+  destinations:
+    - namespace: apps-prod
+      server: https://kubernetes.default.svc
+    - namespace: platform-system
+      server: https://kubernetes.default.svc
+    - namespace: cicd-system
+      server: https://kubernetes.default.svc
+    - namespace: security-system
+      server: https://kubernetes.default.svc
+    - namespace: observability-system
+      server: https://kubernetes.default.svc
+    - namespace: ingress-system
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+    - group: storage.k8s.io
+      kind: StorageClass
+
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+  roles:
+    - name: platform-admin
+      description: Allows SRE and platform engineers to manage platform applications.
+      policies:
+        - p, proj:platform:platform-admin, applications, get, platform/*, allow
+        - p, proj:platform:platform-admin, applications, sync, platform/*, allow
+        - p, proj:platform:platform-admin, applications, action/*, platform/*, allow
+      groups:
+        - platform-engineering
+        - sre
+
+    - name: platform-readonly
+      description: Read-only access for security and operations users.
+      policies:
+        - p, proj:platform:platform-readonly, applications, get, platform/*, allow
+      groups:
+        - security
+        - operations
+
+  orphanedResources:
+    warn: true
+

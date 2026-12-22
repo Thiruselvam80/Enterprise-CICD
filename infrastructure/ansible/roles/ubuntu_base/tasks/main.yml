@@ -1,0 +1,63 @@
+---
+- name: Ensure apt cache is current
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ apt_cache_valid_time | default(3600) }}"
+  when: ubuntu_base_update_cache
+
+- name: Upgrade Ubuntu packages when enabled
+  ansible.builtin.apt:
+    upgrade: dist
+  when: ubuntu_base_upgrade_packages
+
+- name: Install baseline Ubuntu packages
+  ansible.builtin.apt:
+    name: "{{ ubuntu_base_packages }}"
+    state: present
+
+- name: Configure timezone
+  community.general.timezone:
+    name: "{{ ubuntu_base_timezone }}"
+
+- name: Ensure chrony is enabled
+  ansible.builtin.service:
+    name: chrony
+    enabled: true
+    state: started
+
+- name: Load required kernel modules immediately
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - overlay
+    - br_netfilter
+
+- name: Persist required kernel modules
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/enterprise-devops.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+- name: Apply production sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop: "{{ ubuntu_base_sysctl_settings | dict2items }}"
+
+- name: Enable unattended security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+

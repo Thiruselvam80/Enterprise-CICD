@@ -1,0 +1,68 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: applications
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: applications
+    app.kubernetes.io/part-of: enterprise-devops-platform
+spec:
+  description: Application workloads managed through GitOps.
+
+  sourceRepos:
+    - https://github.com/Thiruselvam80/Enterprise-CICD.git
+    - git@github.com:Thiruselvam80/Enterprise-CICD.git
+
+  destinations:
+    - namespace: apps-dev
+      server: https://kubernetes.default.svc
+    - namespace: apps-staging
+      server: https://kubernetes.default.svc
+    - namespace: apps-prod
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
+
+  roles:
+    - name: application-admin
+      description: Allows platform engineers to sync and rollback application workloads.
+      policies:
+        - p, proj:applications:application-admin, applications, get, applications/*, allow
+        - p, proj:applications:application-admin, applications, sync, applications/*, allow
+        - p, proj:applications:application-admin, applications, action/apps/Deployment/restart, applications/*, allow
+      groups:
+        - platform-engineering
+
+    - name: application-readonly
+      description: Read-only access for developers and support users.
+      policies:
+        - p, proj:applications:application-readonly, applications, get, applications/*, allow
+      groups:
+        - developers
+        - sre
+
+  orphanedResources:
+    warn: true
+

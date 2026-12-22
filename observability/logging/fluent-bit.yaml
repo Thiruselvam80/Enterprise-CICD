@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fluent-bit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fluent-bit
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: fluent-bit
+          image: cr.fluentbit.io/fluent/fluent-bit:5.2.2
+          args: [-c, /config/fluent-bit.conf]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          ports:
+            - {name: health, containerPort: 2020}
+          livenessProbe:
+            httpGet: {path: /api/v1/uptime, port: health}
+          readinessProbe:
+            httpGet: {path: /api/v1/health, port: health}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: logs, mountPath: /var/log/containers, readOnly: true}
+            - {name: pods, mountPath: /var/log/pods, readOnly: true}
+            - {name: buffer, mountPath: /buffer}
+      volumes:
+        - name: config
+          configMap: {name: fluent-bit-config}
+        - name: logs
+          hostPath: {path: /var/log/containers, type: Directory}
+        - name: pods
+          hostPath: {path: /var/log/pods, type: Directory}
+        - name: buffer
+          hostPath: {path: /var/lib/enterprise-fluent-bit, type: DirectoryOrCreate}

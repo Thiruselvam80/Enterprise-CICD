@@ -1,0 +1,9 @@
+---
+- name: Configure Docker on container-capable servers
+  hosts: cicd_servers:registry_servers:kubernetes_nodes
+  become: true
+  gather_facts: true
+  roles:
+    - role: ubuntu_base
+    - role: docker
+

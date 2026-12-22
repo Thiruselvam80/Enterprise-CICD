@@ -1,0 +1,145 @@
+# Harbor project desired state.
+#
+# Apply these settings through the Harbor UI, Harbor CLI, or Harbor API.
+# Keep all production projects private and enforce scan/content-trust policies.
+
+projects:
+  - name: enterprise-devops
+    description: Application images for the enterprise DevOps platform.
+    public: false
+    storage_quota: 500Gi
+    owners:
+      - platform-engineering
+    members:
+      - group: developers
+        role: developer
+      - group: sre
+        role: maintainer
+      - group: security
+        role: guest
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: true
+      vulnerability_severity_threshold: high
+      enable_content_trust_cosign: true
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: shared
+      data_classification: internal
+      owner_team: platform-engineering
+
+  - name: platform-services
+    description: Images for platform tooling, CI agents, and operational utilities.
+    public: false
+    storage_quota: 300Gi
+    owners:
+      - platform-engineering
+    members:
+      - group: sre
+        role: maintainer
+      - group: security
+        role: guest
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: true
+      vulnerability_severity_threshold: high
+      enable_content_trust_cosign: true
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: shared
+      data_classification: restricted
+      owner_team: platform-engineering
+
+  - name: base-images
+    description: Hardened base images approved for enterprise builds.
+    public: false
+    storage_quota: 250Gi
+    owners:
+      - platform-engineering
+      - security
+    members:
+      - group: developers
+        role: guest
+      - group: sre
+        role: maintainer
+      - group: security
+        role: maintainer
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: true
+      vulnerability_severity_threshold: medium
+      enable_content_trust_cosign: true
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: shared
+      data_classification: restricted
+      owner_team: security
+
+  - name: security-tools
+    description: Security scanners, policy tooling, and supply-chain utilities.
+    public: false
+    storage_quota: 150Gi
+    owners:
+      - security
+    members:
+      - group: platform-engineering
+        role: developer
+      - group: sre
+        role: guest
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: true
+      vulnerability_severity_threshold: high
+      enable_content_trust_cosign: true
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: shared
+      data_classification: restricted
+      owner_team: security
+
+  - name: observability
+    description: Observability images, exporters, dashboards, and collectors.
+    public: false
+    storage_quota: 150Gi
+    owners:
+      - sre
+    members:
+      - group: platform-engineering
+        role: developer
+      - group: security
+        role: guest
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: true
+      vulnerability_severity_threshold: high
+      enable_content_trust_cosign: true
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: shared
+      data_classification: internal
+      owner_team: sre
+
+  - name: sandbox
+    description: Short-lived non-production images for experiments and validation.
+    public: false
+    storage_quota: 100Gi
+    owners:
+      - platform-engineering
+    members:
+      - group: developers
+        role: developer
+      - group: sre
+        role: guest
+      - group: security
+        role: guest
+    security:
+      auto_scan_on_push: true
+      prevent_vulnerable_images_from_running: false
+      vulnerability_severity_threshold: critical
+      enable_content_trust_cosign: false
+      reuse_system_cve_allowlist: false
+    metadata:
+      environment_scope: non-production
+      data_classification: internal
+      owner_team: platform-engineering
+
