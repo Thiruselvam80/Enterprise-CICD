@@ -30,6 +30,25 @@ def render(folder):
     return load(run("kubectl", "kustomize", folder))
 
 
+lab = ROOT / "operations/local"
+services = yaml.safe_load((lab / "compose.yaml").read_text())["services"]
+for name, service in services.items():
+    for binding in service.get("ports", []):
+        assert binding.startswith("127.0.0.1:"), f"{name} must be loopback only"
+    assert "docker.sock" not in str(service.get("volumes", [])), name
+    assert service.get("healthcheck"), name
+assert not services["db"].get("ports")
+assert services["db"]["networks"] == ["database"]
+harbor = yaml.safe_load((lab / "harbor.yaml").read_text())
+assert harbor["expose"]["type"] == "clusterIP"
+assert harbor["externalURL"] == "http://127.0.0.1:18081"
+assert "harborAdminPassword" not in harbor
+for app in ("frontend", "backend-api", "payment-service"):
+    job = Path(f"ci/jenkins/jobs/{app}.Jenkinsfile").read_text()
+    assert f"sonarProjectKey: 'enterprise-{app}'" in job
+print("Local service isolation checks OK")
+
+
 for path in Path("apps").glob("*/*/tests"):
     print(run(sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests",
               cwd=path.parent).strip())
@@ -53,6 +72,13 @@ print("Argo CD source paths and destinations valid")
 
 for chart in Path("helm/charts/applications").glob("*/Chart.yaml"):
     app = chart.parent.name
+    local_args = [str(chart.parent), "-f", str(lab / "apps.yaml"), "--set-string",
+                  f"image.repository=enterprise-local/{app},image.tag=lab-test"]
+    local = {d["kind"]: d for d in load(run(HELM, "template", app, *local_args))}
+    assert not {"Ingress", "HorizontalPodAutoscaler"}.intersection(local)
+    assert local["Deployment"]["spec"]["replicas"] == 1
+    assert local["Service"]["spec"]["type"] == "ClusterIP"
+    assert not local["Deployment"]["spec"]["template"]["spec"].get("imagePullSecrets")
     values = f"gitops/environments/prod/applications/{app}/values.yaml"
     digest = "sha256:" + "a" * 64
     args = [str(chart.parent), "-f", values, "--set-string", "image.digest=" + digest]

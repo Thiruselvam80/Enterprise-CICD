@@ -6,6 +6,8 @@ A GitOps reference platform for a Flask frontend and two FastAPI services. Appli
 
 ## Test locally
 
+For Jenkins, SonarQube, Vault and Harbor on Windows, follow the [local lab guide](operations/local/README.md). Use the commands below for the separate application smoke tests.
+
 Use Docker Desktop or Docker Engine with Compose v2. From the repository root:
 
 ```sh

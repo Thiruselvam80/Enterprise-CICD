@@ -1,0 +1,18 @@
+# Single-node Docker Desktop test. Never use the production values in this lab.
+replicaCount: 1
+image:
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+ingress:
+  enabled: false
+autoscaling:
+  enabled: false
+config:
+  ENVIRONMENT: local
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

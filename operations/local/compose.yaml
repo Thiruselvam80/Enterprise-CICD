@@ -1,0 +1,101 @@
+# Standalone laptop stack. Harbor is installed separately via Helm, not the
+# bootstrap example's unpopulated installer mounts. No Docker socket mounts.
+name: enterprise-lab
+x-local: &local
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-probe: &probe
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 45s
+services:
+  jenkins:
+    <<: *local
+    image: jenkins/jenkins:lts-jdk21
+    ports: ["127.0.0.1:18080:8080"]
+    environment:
+      JAVA_OPTS: -Xms128m -Xmx640m -Djenkins.install.runSetupWizard=true
+    mem_limit: 1100m
+    volumes: ["jenkins:/var/jenkins_home"]
+    networks: [ci]
+    healthcheck:
+      <<: *probe
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/login >/dev/null"]
+
+  db:
+    <<: *local
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${LOCAL_SONAR_DB:?Run lab.ps1}
+    volumes: ["db:/var/lib/postgresql/data"]
+    networks: [database]
+    mem_limit: 384m
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "pg_isready", "-U", "sonar", "-d", "sonar"]
+
+  sonarqube:
+    <<: *local
+    image: sonarqube:community
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${LOCAL_SONAR_DB:?Run lab.ps1}
+    ports: ["127.0.0.1:19000:9000"]
+    networks: [ci, database]
+    mem_limit: 2500m
+    ulimits:
+      nofile: {soft: 131072, hard: 131072}
+      nproc: 8192
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+      - sonar-logs:/opt/sonarqube/logs
+    healthcheck:
+      <<: *probe
+      start_period: 180s
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/api/system/status | grep -q 'UP'"]
+
+  vault:
+    <<: *local
+    image: hashicorp/vault:2.2.3
+    command: server
+    ports: ["127.0.0.1:18200:8200"]
+    mem_limit: 384m
+    networks: [secrets]
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+      SKIP_SETCAP: "true"
+      VAULT_LOCAL_CONFIG: |
+        {
+          "ui": true,
+          "disable_mlock": true,
+          "api_addr": "http://127.0.0.1:18200",
+          "cluster_addr": "https://vault:8201",
+          "storage": {"raft": {"path": "/vault/file", "node_id": "local-1"}},
+          "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": true}}
+        }
+    volumes: ["vault:/vault/file"]
+    # Reachability during bootstrap is not proof of unseal; lab.ps1 checks both.
+    healthcheck:
+      <<: *probe
+      test: ["CMD-SHELL", "vault status >/dev/null || [ $$? -eq 2 ]"]
+
+networks:
+  database: {internal: true}
+  ci: {}
+  secrets: {}
+volumes:
+  jenkins: {}
+  db: {}
+  sonar-data: {}
+  sonar-extensions: {}
+  sonar-logs: {}
+  vault: {}

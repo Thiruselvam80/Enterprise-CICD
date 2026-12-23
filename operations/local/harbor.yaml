@@ -1,0 +1,38 @@
+# Docker Desktop only. No ingress, NodePort, or host-wide registry listener.
+expose:
+  type: clusterIP
+  tls:
+    enabled: false
+externalURL: http://127.0.0.1:18081
+# Inject admin, secretKey, database and registry passwords at install time.
+persistence:
+  enabled: true
+  resourcePolicy: keep
+  persistentVolumeClaim:
+    registry:
+      size: 5Gi
+    database:
+      size: 2Gi
+    redis:
+      size: 1Gi
+    jobservice:
+      jobLog:
+        size: 1Gi
+# Jenkins uses the external Trivy CLI. Avoid a second vulnerability DB in this lab.
+trivy:
+  enabled: false
+metrics:
+  enabled: false
+core:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+jobservice:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 384Mi}
+database:
+  internal:
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
