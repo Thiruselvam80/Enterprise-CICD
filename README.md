@@ -6,7 +6,7 @@ A GitOps reference platform for a Flask frontend and two FastAPI services. Appli
 
 ## Test locally
 
-On Windows, run `./operations/local/up.ps1` in PowerShell 7 to recover an installed lab. See the [local lab guide](operations/local/README.md) for first installation, gated releases, Jenkins jobs, Harbor, Vault, metrics, logs and the Argo CD release-record test. The commands below run separate application smoke tests.
+On Windows, run `./operations/local/up.ps1` in PowerShell 7 to recover an installed lab. See the [local lab guide](operations/local/README.md) for the Jenkins release job, signed Harbor pulls, Vault, Argo CD deployments, rollback and monitoring. The commands below run separate application smoke tests.
 
 Use Docker Desktop or Docker Engine with Compose v2. From the repository root:
 

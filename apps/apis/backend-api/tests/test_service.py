@@ -32,6 +32,14 @@ def test_invalid_order():
     assert client.post("/api/v1/orders", json={"customer_id": "test", "amount": -1}).status_code == 422
 
 
+def test_payment_auth_failure(monkeypatch):
+    monkeypatch.setattr("app.main.settings", Settings(payment_token="test-credential"))
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=httpx.Response(401)) as post:
+        result = client.post("/api/v1/orders", json={"customer_id": "test", "amount": 25})
+    assert post.await_args.kwargs["headers"]["X-Payment-Token"] == "test-credential"
+    assert result.status_code == 503
+
+
 def test_payment_unavailable(monkeypatch):
     monkeypatch.setattr("app.main.settings", Settings(payment_service_required=True))
     with patch("httpx.AsyncClient.post", side_effect=httpx.ConnectError("offline")):

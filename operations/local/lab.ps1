@@ -224,6 +224,7 @@ switch ($Action) {
         kubectl --context $context -n $namespace get pods
     }
     'Stop' {
+        & "$PSScriptRoot/runner.ps1" -Mode Stop
         $env:LOCAL_SONAR_DB = Get-LocalSecret 'sonar-db'
         try {
             $worker = docker ps --filter "name=^/enterprise-lab-agent$" --filter 'label=enterprise.local=test-agent' --format '{{.Names}}'

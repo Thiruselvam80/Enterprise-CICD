@@ -157,12 +157,15 @@ async def create_order(order: OrderRequest):
         async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
             response = await client.post(
                 f"{settings.payment_service_url}/api/v1/payments/authorize",
+                headers={"X-Payment-Token": settings.payment_token} if settings.payment_token else {},
                 json={
                     "customer_id": order.customer_id,
                     "amount": str(order.amount),
                     "currency": order.currency.upper(),
                 },
             )
+            if response.status_code in (401, 403):
+                raise HTTPException(status_code=503, detail="payment service authentication failed")
             if response.is_success:
                 payment_status = response.json().get("status", "authorized")
             else:

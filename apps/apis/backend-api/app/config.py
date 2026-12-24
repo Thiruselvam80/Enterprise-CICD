@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 
 
@@ -27,5 +27,6 @@ class Settings:
     port: int = _get_int("PORT", 8000)
     payment_service_url: str = os.getenv("PAYMENT_SERVICE_URL", "http://payment-service:8001")
     payment_service_required: bool = _get_bool("PAYMENT_SERVICE_REQUIRED", False)
+    payment_token: str = field(default_factory=lambda: os.getenv("PAYMENT_TOKEN", ""), repr=False)
     request_timeout_seconds: int = _get_int("REQUEST_TIMEOUT_SECONDS", 5)
 

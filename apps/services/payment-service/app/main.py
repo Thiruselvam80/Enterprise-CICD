@@ -1,10 +1,11 @@
 import logging
+import secrets
 import time
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
@@ -137,7 +138,11 @@ async def metrics():
     response_model=PaymentAuthorizationResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def authorize_payment(payment: PaymentAuthorizationRequest):
+async def authorize_payment(payment: PaymentAuthorizationRequest, request: Request):
+    if settings.payment_token and not secrets.compare_digest(
+        request.headers.get("X-Payment-Token", "").encode(), settings.payment_token.encode()
+    ):
+        raise HTTPException(status_code=401, detail="authentication required")
     currency = payment.currency.upper()
     payment_id = str(uuid4())
 

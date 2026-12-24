@@ -2,26 +2,42 @@
 
 Run PowerShell 7.2 or newer in the repository root. Use Docker Desktop in Linux container mode with Kubernetes enabled, the docker-desktop context, a default StorageClass, kubectl and Helm 3. This isolated lab is separate from the root bootstrap example and the tests/compose.yaml smoke stack. No cloud account is required.
 
-## Full lab
+## Windows release lab
 
-Use the Docker Desktop **kind** backend with one node named desktop-control-plane. The application namespace is enterprise-apps-lab. Run from a trusted checkout; the setup uses local Jenkins administrator access. Reserve the enterprise-* lab namespaces for this project. No cloud resources, public ingress or production GitOps bootstrap are used.
+Use the Docker Desktop kind backend (desktop-linux, docker-desktop, single node desktop-control-plane). Reserve the enterprise-* lab namespaces for this project. From PowerShell 7 at the project root:
 
-```powershell
-# Existing installation: restart, reconnect and verify.
+~~~powershell
+# Recover installed services, registry routing, GitOps, monitoring and the runner
 .\operations\local\up.ps1
+# Inspect, start a release or stop the runner
+.\operations\local\runner.ps1 Status
+.\operations\local\runner.ps1 Build
+.\operations\local\runner.ps1 Stop
+.\operations\local\runner.ps1 Start
+~~~
 
-# First installation or a new release: requires Helm 3 and Crane on PATH.
+The [release job](http://127.0.0.1:18080/job/lab-release/) checks GitHub main every five minutes after its initial build. No public webhook is opened. Jenkins checks out main and tests all three apps in a disposable Python environment on the worker. A Windows process watches the job's fixed input steps, runs the corresponding gates and reports success or abort. It accepts only a clean checkout on main matching the exact GitHub revision. For changes made elsewhere, review and fast-forward the local checkout first, then start a build. Do not edit files during builds. This runner is a trusted local development tool, not an untrusted PR executor. Never manually approve its gates. No Docker socket, Git write token or Vault root is installed in Jenkins.
+
+1. **sonar.ps1** runs private quality gates with short-lived per-project tokens and revokes each token in a finally block. Check the admin token list after a forced termination.
+2. **scan.ps1** checks exported builds for high/critical findings, publishes verified archives to loopback Harbor with temporary Crane credentials and calls **sign.ps1** to sign each digest and verify its public-key signature. No public transparency log or external timestamp is used. Signing is enforced by the release script, not a Kubernetes admission policy. Protect the encrypted key and its DPAPI passphrase. Temporary enterprise-scan-* directories may need cleanup after a forced shutdown.
+3. **secrets.ps1** creates the payment credential and a 90-day pull-only Harbor robot once in Vault KV v2. It syncs the values to lab-payment and lab-pull on setup/recovery. This is a host-mediated sync, not continuous secret rotation. Renew the robot before expiry. After rotating a secret, resync and run a release. Only backend and payment receive PAYMENT_TOKEN. Unauthenticated authorizations must return 401. The isolated Compose smoke tests do not configure authentication.
+4. **gitops.ps1** renders ConfigMaps, ServiceAccounts, Services and Deployments from the Helm charts, performs a server dry run and commits only the three manifests to the public lab-gitops branch. The cluster pulls immutable references using a node-specific containerd mapping for 127.0.0.1:18081 to the in-cluster Harbor service. HTTP is lab-only. Argo CD watches GitHub directly and uses namespace-scoped RBAC, self-healing and pruning. Do not upgrade or uninstall old Helm releases over Argo-managed workloads.
+5. If sync, rollout, application or authentication checks fail after a promotion, the script reverts its own commit when the branch is unchanged and checks the previous release. Initial deployments have no previous release. A later monitoring failure stops the pipeline without reverting. Test rollback on an idle, healthy installation with **gitops.ps1 -RollbackTest**; it adds and then reverts a harmless public annotation commit.
+6. **monitoring.ps1** checks seven Prometheus targets, five dashboards and three service labels in Loki. Grafana and Prometheus data are disposable; Loki has a local PVC. The node exporter sees Docker Desktop Linux filesystems, not Windows drives. Ingress is disabled. Use the Loki query {namespace="enterprise-apps-lab"}.
+
+## First installation
+
+Use a trusted checkout and Git credentials authorized to push lab-gitops. The development runner and manifest path target Thiruselvam80/Enterprise-CICD; change them before using a fork. Install Helm 3 and Crane on PATH or under %LOCALAPPDATA%\Enterprise-CICD\lab\tools. Put the official Cosign v3.1.7 Windows amd64 binary there as cosign.exe; sign.ps1 checks the pinned hash. Use the same Windows account on recovery. The GitOps branch contains environment-specific digests; do not share it between independent clusters.
+
+~~~powershell
+.\operations\local\lab.ps1 Start
+docker exec enterprise-lab-jenkins-1 jenkins-plugin-cli --plugin-download-directory /var/jenkins_home/plugins --plugins workflow-aggregator git credentials-binding junit ws-cleanup timestamper ansicolor ssh-agent sonar
+docker restart enterprise-lab-jenkins-1
 .\operations\local\up.ps1 -Release
-```
+.\operations\local\runner.ps1 Build
+~~~
 
-For local tool paths pass -Helm and -Crane. To use downloaded charts pass -HarborChart and -ArgoChart with harbor-1.20.0.tgz and argo-cd-10.20.13.tgz. Package downloads, SonarScanner and the Trivy database require network access. Recovery does not require Helm or Crane. Use the same Windows account. Do not run releases concurrently or edit the source during a release.
-
-1. **ci.ps1** finishes only an empty Jenkins wizard, disables controller builds and creates three lab-test-* jobs. One disposable non-root worker mounts apps read-only and runs pytest. This is a local test harness, not a multibranch production pipeline. Jenkins plugins are not required for these jobs.
-2. **sonar.ps1** checks the scanner checksum and runs one private project analysis per service. A project token is revoked in a finally block. The release stops on failed quality gates. If interrupted, revoke any remaining enterprise-*-lab-* tokens in SonarQube.
-3. **scan.ps1** checks the three exported images using Trivy. With -Publish it sends the same archives to private, loopback-only Harbor after all checks pass and validates remote configs and layers. Crane uses a temporary Docker config removed on exit. The lab uses the Harbor admin, not production robot credentials. A forced termination may leave a temporary enterprise-scan-* directory; protect and remove it before retrying.
-4. **apps.ps1** installs the images through Helm from Docker Desktop's local cache. The frontend smoke test exercises both simulated payment outcomes. A failed deployment may leave a partial rollout; inspect Helm history before retrying.
-5. **gitops.ps1** installs a controller without a public UI and a read-only Git service inside enterprise-argocd. It publishes the three deployed image references as a Git commit. Argo CD reconciles only a lab-release ConfigMap in enterprise-apps-lab, not the Helm workloads. The Git mirror is ephemeral and regenerated from the deployed tags during recovery. Inspect with `kubectl --context docker-desktop -n enterprise-argocd get applications`. This does not require GitHub credentials.
-6. **monitoring.ps1** provisions Grafana, Prometheus, kube-state-metrics, node exporter, Loki and Fluent Bit. It checks seven targets, five dashboards and application log labels. Run with -TestOnly to recheck. Grafana and Prometheus are disposable; Loki uses a local PVC. The node exporter sees the Docker Desktop Linux VM/container filesystems, not Windows drives. Ingress panels have no traffic in the local lab. Query Loki with `{namespace="enterprise-apps-lab"}`.
+After editing the trusted job definition, run runner.ps1 Install while idle. Stop and restart the runner after changing its own code. Its PID and logs live in %LOCALAPPDATA%\Enterprise-CICD\lab. The Jenkins test worker has a read-only mount of apps for the legacy lab-test-* jobs. The release job uses GitHub checkout instead. The single-user lab uses local admin credentials for setup and publication, not production IAM or managed keys. Cloud provisioning and Slack delivery are disabled.
 
 ## Individual services
 
@@ -56,26 +72,3 @@ For the Jenkins admin password (initial unlock code before automated setup), run
 ```
 
 The script stores encrypted credential files under %LOCALAPPDATA%\Enterprise-CICD\lab using Windows DPAPI. Only use the originating Windows account on this machine. The service runtimes also use local Docker environment variables and Kubernetes Secrets. Do not publish unredacted manifests, Docker inspect output or terminal transcripts. This is a single-user development environment, not a production secret boundary. Use only disposable data; the unseal key and root token are stored under one Windows account. If you rotate a password directly in a service, update your recovery process before rerunning Configure.
-
-## Kubernetes application lab
-
-These commands use the docker-desktop cluster and desktop-linux engine. Deploy builds no images itself. From the repository root:
-
-```powershell
-docker compose -p enterprise-cicd-smoke -f tests/compose.yaml build
-.\operations\local\apps.ps1 Deploy
-.\operations\local\apps.ps1 Status
-.\operations\local\apps.ps1 Test
-```
-
-Pass -Helm with the full path to helm.exe if Helm 3 is not on PATH. The script tags each locally built image by ID and uses the Docker Desktop image mirror. It installs one replica per service under enterprise-apps-lab with no public ingress, no HPA and no production image credentials. Only the frontend is forwarded to http://127.0.0.1:15000 on Windows. The test checks internal HTTP, metrics and simulated payment outcomes. Do not submit real payment data.
-
-After restarting Docker Desktop, wait for the pods to become ready, run `.\operations\local\apps.ps1 Forward` and then Test. Disconnect stops the frontend port forward without deleting the Kubernetes workloads. The separate lab.ps1 Stop command affects only the supporting Compose services and Harbor port forward.
-
-The host-only Harbor port is not the Docker Linux VM's localhost. Use a host-native registry client such as Crane for loopback tests. The local Helm releases use the image cache, not CI/CD promotion or automatic deployment from Harbor. Never configure insecure remote registry access to work around the loopback distinction.
-
-## Checks and next steps
-
-Check image pull problems with `kubectl --context docker-desktop -n enterprise-registry get events --sort-by=.lastTimestamp`. After transient download failures, retry Registry with the same credentials. Do not reset Docker Desktop, remove the persistent volumes or uninstall a release to fix a download timeout. If the port forward exits, rerun Forward.
-
-The controller can reach SonarQube at http://sonarqube:9000 on the private Compose network. Its loopback address is not the Windows host. The registry URL is for the host, not the address to use from a remote agent or production Kubernetes. Do not use the production overlay or grant the Jenkins controller Docker socket access. For a real pipeline, configure a dedicated build agent, scoped tokens and a registry endpoint reachable by that agent and the target cluster. See [Jenkins prerequisites](../../ci/jenkins/credentials/README.md) and the [release checklist](../RUNBOOK.md).

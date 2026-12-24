@@ -1,5 +1,7 @@
 FROM jenkins/jenkins:lts-jdk21 AS controller
 FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=controller /opt/java/openjdk /opt/java/openjdk
 ENV PATH="/opt/java/openjdk/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 HOME=/home/agent
 COPY web/frontend/requirements.txt /deps/frontend.txt

@@ -10,7 +10,7 @@ assert j.useSecurity && j.securityRealm.allUsers*.id == ['admin']
 assert !j.authorizationStrategy.isAllowAnonymousRead()
 assert !j.securityRealm.allowsSignup()
 assert j.nodes.every { it.nodeName == 'enterprise-lab' }
-assert j.items.every { it.name.startsWith('lab-test-') }
+assert j.items.every { it.name.startsWith('lab-test-') || it.name == 'lab-release' }
 j.setNumExecutors(0)
 j.save()
 def agent = j.getNode('enterprise-lab')

@@ -1,4 +1,4 @@
-# Single-node controller for a local release record, not production bootstrap.
+# Single-node lab controller. No production bootstrap or cluster-wide role.
 createClusterRoles: false
 dex: {enabled: false}
 applicationSet: {replicas: 0}
@@ -27,7 +27,10 @@ configs:
     resource.respectRBAC: normal
     resource.inclusions: |
       - apiGroups: [""]
-        kinds: [ConfigMap]
+        kinds: [ConfigMap, Service, ServiceAccount]
+        clusters: ["*"]
+      - apiGroups: ["apps"]
+        kinds: [Deployment]
         clusters: ["*"]
   params:
     controller.status.processors: "2"

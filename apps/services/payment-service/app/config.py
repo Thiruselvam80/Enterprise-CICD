@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 import os
 
@@ -28,6 +28,7 @@ class Settings:
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
     port: int = _get_int("PORT", 8001)
     payment_provider: str = os.getenv("PAYMENT_PROVIDER", "mock")
+    payment_token: str = field(default_factory=lambda: os.getenv("PAYMENT_TOKEN", ""), repr=False)
     default_currency: str = os.getenv("DEFAULT_CURRENCY", "USD")
     max_authorization_amount: Decimal = _get_decimal("MAX_AUTHORIZATION_AMOUNT", "10000.00")
 

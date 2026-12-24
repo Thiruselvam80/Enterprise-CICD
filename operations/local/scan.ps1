@@ -43,6 +43,7 @@ try {
         $localRegistry = '127.0.0.1:18081'
         Get-LocalSecret 'harbor' | & $Crane auth login $localRegistry --insecure -u admin --password-stdin
         Assert-Native 'Local Harbor login'
+        $references = [ordered]@{}
         foreach ($item in $exports) {
             $ref = "$localRegistry/enterprise-devops/$($item.name):$($item.tag)"
             & $Crane push $item.path $ref --insecure
@@ -51,13 +52,20 @@ try {
             if ($LASTEXITCODE -or $remote.config.digest -ne $item.digest) { throw "Config digest mismatch: $ref" }
             & $Crane validate --remote $ref --insecure
             Assert-Native "Verify $ref"
-            Write-Host "Verified $ref"
+            $digest = & $Crane digest $ref --insecure
+            Assert-Native 'Read registry digest'
+            $reference = "$localRegistry/enterprise-devops/$($item.name)@$digest"
+            $pinned = & $Crane manifest $reference --insecure | ConvertFrom-Json
+            if ($LASTEXITCODE -or $pinned.config.digest -ne $item.digest) { throw 'Tag changed during publication.' }
+            & "$PSScriptRoot/sign.ps1" -Reference $reference
+            $references[$item.name] = $reference
         }
+        $references | ConvertTo-Json | Set-Content -LiteralPath "$state/verified-images.json" -Encoding utf8
     }
 } finally {
     $env:DOCKER_CONFIG = $originalConfig
     $env:NO_PROXY = $originalProxy
-    foreach ($file in 'config.json','frontend.tar','backend-api.tar','payment-service.tar') {
+    foreach ($file in 'config.json','signing.json','frontend.tar','backend-api.tar','payment-service.tar') {
         $path = Join-Path $work.FullName $file
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }

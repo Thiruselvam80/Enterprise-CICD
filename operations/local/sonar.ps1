@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-param()
+param([string]$SourceRoot="$PSScriptRoot/../../apps")
 . "$PSScriptRoot/lab.ps1" Helpers
 $version = '8.5.0.16571'
 $file = "sonar-scanner-cli-$version.zip"
@@ -16,7 +16,7 @@ $jar = "$work/sonar-scanner-$version/lib/sonar-scanner-cli-$version.jar"
 $headers = Admin-Header (Get-LocalSecret 'sonarqube')
 $failed = @()
 foreach ($path in 'web/frontend','apis/backend-api','services/payment-service') {
-    $src = (Resolve-Path "$PSScriptRoot/../../apps/$path").Path
+    $src = (Resolve-Path "$SourceRoot/$path").Path
     $key = 'enterprise-' + (Split-Path $src -Leaf)
     $name = "$key-lab-" + [guid]::NewGuid().ToString('N')
     $params = @{name=$name; type='PROJECT_ANALYSIS_TOKEN'; projectKey=$key; expirationDate=(Get-Date).AddDays(1).ToString('yyyy-MM-dd')}
@@ -24,7 +24,7 @@ foreach ($path in 'web/frontend','apis/backend-api','services/payment-service') 
     try {
         if (!$token.token) { throw 'Token not issued.' }
         # A disposable container handles each analysis. No admin credentials enter Docker.
-        $output = $token.token | docker --context desktop-linux run --rm -i --network enterprise-lab_ci --cap-drop ALL --security-opt no-new-privileges --memory 896m --mount "type=bind,source=$src,target=/src,readonly" --mount "type=bind,source=$jar,target=/scanner.jar,readonly" --workdir /src -e SONAR_HOST_URL=http://sonarqube:9000 -e "PROJECT_KEY=$key" --entrypoint sh enterprise-local/test-agent:lab -ec 'SONAR_TOKEN=$(tr -d "\r\n"); export SONAR_TOKEN; exec java -Xmx256m -jar /scanner.jar -Dsonar.projectKey=$PROJECT_KEY -Dsonar.sources=app -Dsonar.tests=tests -Dsonar.python.version=3.12 -Dsonar.working.directory=/tmp/analysis -Dsonar.scm.disabled=true -Dsonar.qualitygate.wait=true -Dsonar.scanner.skipJreProvisioning=true' 2>&1
+        $output = $token.token | docker --context desktop-linux run --rm -i --network enterprise-lab_ci --cap-drop ALL --security-opt no-new-privileges --memory 1408m --mount "type=bind,source=$src,target=/src,readonly" --mount "type=bind,source=$jar,target=/scanner.jar,readonly" --workdir /src -e SONAR_HOST_URL=http://sonarqube:9000 -e "PROJECT_KEY=$key" --entrypoint sh enterprise-local/test-agent:lab -ec 'SONAR_TOKEN=$(tr -d "\r\n"); export SONAR_TOKEN; exec timeout 300 java -Xmx256m -jar /scanner.jar -Dsonar.projectKey=$PROJECT_KEY -Dsonar.sources=app -Dsonar.tests=tests -Dsonar.python.version=3.12 -Dsonar.working.directory=/tmp/analysis -Dsonar.scm.disabled=true -Dsonar.qualitygate.wait=true -Dsonar.scanner.skipJreProvisioning=true' 2>&1
         $code = $LASTEXITCODE
         Write-Host "$key analysis exit: $code"
         foreach ($entry in $output) {

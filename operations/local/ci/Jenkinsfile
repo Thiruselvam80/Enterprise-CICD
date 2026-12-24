@@ -1,0 +1,33 @@
+// Fixed job definition installed from the trusted local checkout, never from a PR.
+properties([disableConcurrentBuilds(), buildDiscarder(logRotator(numToKeepStr: '20')),
+            pipelineTriggers([pollSCM('H/5 * * * *')])])
+def revision
+node('enterprise-lab') {
+    stage('GitHub checkout') {
+        deleteDir()
+        def checkoutInfo = git branch: 'main', url: 'https://github.com/Thiruselvam80/Enterprise-CICD.git'
+        revision = checkoutInfo.GIT_COMMIT
+        currentBuild.description = "Testing ${revision}"
+    }
+    stage('Dependencies and tests') {
+        sh '''set -eu
+            python -m venv .venv
+            . .venv/bin/activate
+            python -m pip install -q -r apps/apis/backend-api/requirements.txt -r apps/services/payment-service/requirements.txt -r apps/web/frontend/requirements.txt pytest==9.1.1
+            for path in apps/web/frontend apps/apis/backend-api apps/services/payment-service; do
+                (cd "$path" && python -m pip check && python -B -m pytest -q -p no:cacheprovider tests)
+            done
+        '''
+    }
+}
+// The Windows runner can acknowledge only these fixed operations for this revision.
+for (gate in ['Sonar', 'Build', 'ScanSignPublish', 'GitOps', 'Monitoring']) {
+    stage(gate) {
+        timeout(time: 15, unit: 'MINUTES') {
+            currentBuild.description = "Waiting:${gate}:${revision}"
+            input id: gate, message: "Local runner: ${gate} for ${revision}"
+            currentBuild.description = "Passed:${gate}:${revision}"
+        }
+    }
+}
+currentBuild.description = "Released ${revision}"

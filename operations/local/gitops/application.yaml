@@ -2,11 +2,14 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata: {name: lab}
 spec:
-  sourceRepos: [git://lab-git.enterprise-argocd.svc/releases.git]
+  sourceRepos: [https://github.com/Thiruselvam80/Enterprise-CICD.git]
   destinations:
     - {namespace: enterprise-apps-lab, server: https://kubernetes.default.svc}
   namespaceResourceWhitelist:
     - {group: "", kind: ConfigMap}
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: apps, kind: Deployment}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -14,9 +17,9 @@ metadata: {name: lab-release}
 spec:
   project: lab
   source:
-    repoURL: git://lab-git.enterprise-argocd.svc/releases.git
-    targetRevision: main
-    path: .
+    repoURL: https://github.com/Thiruselvam80/Enterprise-CICD.git
+    targetRevision: lab-gitops
+    path: manifests
   destination:
     namespace: enterprise-apps-lab
     server: https://kubernetes.default.svc

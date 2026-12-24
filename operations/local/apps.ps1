@@ -14,6 +14,8 @@ $base = 'http://127.0.0.1:15000'
 $state = Join-Path $env:LOCALAPPDATA 'Enterprise-CICD\lab'
 
 if ($Action -eq 'Deploy') {
+    $managed = kubectl --context docker-desktop -n enterprise-argocd get applications.argoproj.io lab-release --ignore-not-found -o jsonpath='{.spec.source.targetRevision}'
+    if ($managed -eq 'lab-gitops') { throw 'Argo CD owns these deployments. Use the lab-release Jenkins job.' }
     if ((docker context show) -ne 'desktop-linux') { throw 'Select the local Docker Desktop Linux context first.' }
     $apps = 'payment-service','backend-api','frontend'
     foreach ($app in $apps) {

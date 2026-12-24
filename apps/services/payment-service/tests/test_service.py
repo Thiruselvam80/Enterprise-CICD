@@ -25,3 +25,12 @@ def test_authorize_and_decline(monkeypatch):
         assert result.status_code == 201
         assert result.json()["status"] == status
     assert client.get("/ready").status_code == 200
+
+
+def test_service_token(monkeypatch):
+    monkeypatch.setattr("app.main.settings", Settings(payment_token="test-credential"))
+    payload = {"customer_id": "example", "amount": 5}
+    path = "/api/v1/payments/authorize"
+    assert client.post(path, json=payload).status_code == 401
+    assert client.post(path, json=payload, headers={"X-Payment-Token": "incorrect"}).status_code == 401
+    assert client.post(path, json=payload, headers={"X-Payment-Token": "test-credential"}).status_code == 201

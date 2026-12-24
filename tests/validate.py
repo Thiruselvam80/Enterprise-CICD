@@ -60,7 +60,12 @@ for obj in lab_stack:
         agent = obj["spec"]["template"]["spec"]["containers"][0]
         assert {"name": "APP_NAMESPACE", "value": "enterprise-apps-lab"} in agent["env"]
 project, application = load((lab / "gitops/application.yaml").read_text())
-assert project["spec"]["namespaceResourceWhitelist"] == [{"group": "", "kind": "ConfigMap"}]
+assert {(item["group"], item["kind"]) for item in project["spec"]["namespaceResourceWhitelist"]} == {
+    ("", "ConfigMap"), ("", "Service"), ("", "ServiceAccount"), ("apps", "Deployment")
+}
+source = application["spec"]["source"]
+assert source["repoURL"] in project["spec"]["sourceRepos"]
+assert source["targetRevision"] == "lab-gitops" and source["path"] == "manifests"
 assert application["spec"]["destination"]["namespace"] == "enterprise-apps-lab"
 assert application["spec"]["syncPolicy"]["automated"]["selfHeal"]
 assert not yaml.safe_load((lab / "gitops/values.yaml").read_text())["createClusterRoles"]

@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-param([switch]$SkipBuild)
+param([switch]$SkipBuild,[switch]$ConnectionOnly)
 . "$PSScriptRoot/lab.ps1" Helpers
 $base = 'http://127.0.0.1:18080'
 if ((docker context show) -ne 'desktop-linux') { throw 'Select Docker Desktop Linux first.' }
@@ -18,6 +18,10 @@ function Jenkins($Path, $Body=$null) {
 }
 
 $admin = Get-LocalSecret 'jenkins' 40
+if ($ConnectionOnly) {
+    Connect-Jenkins $admin
+    return
+}
 try {
     Connect-Jenkins $admin
 } catch {
