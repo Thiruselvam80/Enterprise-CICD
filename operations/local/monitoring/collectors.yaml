@@ -1,0 +1,92 @@
+# Read-only monitoring for a single Docker Desktop node. No node proxy access.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lab-prometheus}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lab-collectors}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: enterprise-lab-prometheus}
+rules:
+  - apiGroups: [""]
+    resources: [nodes/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: enterprise-lab-prometheus}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: enterprise-lab-prometheus}
+subjects:
+  - {kind: ServiceAccount, name: lab-prometheus, namespace: enterprise-observability}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: enterprise-lab-collectors}
+rules:
+  - apiGroups: [""]
+    resources: [nodes, namespaces]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: enterprise-lab-collectors}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: enterprise-lab-collectors}
+subjects:
+  - {kind: ServiceAccount, name: lab-collectors, namespace: enterprise-observability}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: collectors}
+spec:
+  selector: {app: lab-collectors}
+  ports:
+    - {name: state, port: 8080}
+    - {name: node, port: 9100}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: collectors}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: lab-collectors}
+  template:
+    metadata:
+      labels: {app: lab-collectors}
+    spec:
+      serviceAccountName: lab-collectors
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: state
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.19.0
+          args:
+            - --resources=nodes,namespaces,pods,deployments
+            - --namespaces=enterprise-apps-lab
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources: &small
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+        - name: node
+          image: quay.io/prometheus/node-exporter:v1.10.2
+          args:
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.meminfo
+            - --collector.filesystem
+            - --collector.loadavg
+            - --collector.diskstats
+          securityContext: *locked
+          resources: *small
+          readinessProbe:
+            httpGet: {path: /, port: 9100}

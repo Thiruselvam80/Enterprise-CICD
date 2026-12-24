@@ -1,9 +1,9 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param(
-    [ValidateSet('Start','Vault','Sonar','Registry','Forward','Configure','Status','Stop','Credential')]
+    [ValidateSet('Start','Vault','Sonar','Registry','Forward','Configure','Status','Stop','Credential','Helpers')]
     [string]$Action = 'Status',
-    [ValidateSet('jenkins','sonarqube','harbor','vault-root','vault-unseal')]
+    [ValidateSet('jenkins','sonarqube','harbor','vault-root','vault-unseal','grafana')]
     [string]$Service,
     [string]$Helm = 'helm',
     [string]$Chart = 'harbor/harbor'
@@ -155,7 +155,7 @@ function Initialize-LabProject {
 switch ($Action) {
     'Credential' {
         if (!$Service) { throw 'Specify -Service.' }
-        if ($Service -eq 'jenkins') {
+        if ($Service -eq 'jenkins' -and !(Test-Path "$state/jenkins.dpapi")) {
             docker exec enterprise-lab-jenkins-1 cat /var/jenkins_home/secrets/initialAdminPassword
             Assert-Native 'Jenkins initial unlock (only available before setup)'
         } else {
@@ -226,6 +226,8 @@ switch ($Action) {
     'Stop' {
         $env:LOCAL_SONAR_DB = Get-LocalSecret 'sonar-db'
         try {
+            $worker = docker ps --filter "name=^/enterprise-lab-agent$" --filter 'label=enterprise.local=test-agent' --format '{{.Names}}'
+            if ($worker -eq 'enterprise-lab-agent') { docker stop enterprise-lab-agent }
             docker @compose stop
             Assert-Native 'Compose stop'
         } finally { Remove-Item Env:LOCAL_SONAR_DB -ErrorAction SilentlyContinue }

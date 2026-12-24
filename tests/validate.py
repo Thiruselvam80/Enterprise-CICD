@@ -48,6 +48,24 @@ for app in ("frontend", "backend-api", "payment-service"):
     assert f"sonarProjectKey: 'enterprise-{app}'" in job
 print("Local service isolation checks OK")
 
+lab_stack = render("operations/local/monitoring")
+for obj in lab_stack:
+    if obj["kind"] in ("ClusterRole", "Role"):
+        for rule in obj["rules"]:
+            assert set(rule["verbs"]) <= {"get", "list", "watch"}
+            assert set(rule["resources"]) <= {"nodes", "nodes/metrics", "namespaces"}
+    if obj["kind"] == "Service":
+        assert obj["spec"].get("type", "ClusterIP") == "ClusterIP"
+    if obj["kind"] == "DaemonSet":
+        agent = obj["spec"]["template"]["spec"]["containers"][0]
+        assert {"name": "APP_NAMESPACE", "value": "enterprise-apps-lab"} in agent["env"]
+project, application = load((lab / "gitops/application.yaml").read_text())
+assert project["spec"]["namespaceResourceWhitelist"] == [{"group": "", "kind": "ConfigMap"}]
+assert application["spec"]["destination"]["namespace"] == "enterprise-apps-lab"
+assert application["spec"]["syncPolicy"]["automated"]["selfHeal"]
+assert not yaml.safe_load((lab / "gitops/values.yaml").read_text())["createClusterRoles"]
+print("Lab monitoring and GitOps scope OK")
+
 
 for path in Path("apps").glob("*/*/tests"):
     print(run(sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests",

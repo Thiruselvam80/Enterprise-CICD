@@ -2,7 +2,7 @@
 
 # This stage builds Python dependency wheels once, improving layer caching and
 # keeping build-time artifacts out of the final runtime image.
-FROM python:3.12-slim AS builder
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS builder
 
 # Cache downloads only in BuildKit, not in an image layer.
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_TIMEOUT=90 PIP_RETRIES=6
@@ -20,7 +20,10 @@ RUN --mount=type=cache,target=/root/.cache/pip python -m pip wheel --wheel-dir /
 
 # This is the minimal runtime stage that contains only Python, installed
 # dependencies, the application code, and a non-root execution user.
-FROM python:3.12-slim AS runtime
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
+
+# Pick up Alpine security fixes published after the pinned Python image.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs
 
 # OCI labels describe the image for registries such as Harbor and make ownership
 # clearer during vulnerability reviews and artifact audits.
@@ -42,8 +45,8 @@ WORKDIR /app
 
 # Create a stable non-root user and group. Running as non-root reduces blast
 # radius if the application process is compromised.
-RUN addgroup --system --gid 10001 appgroup \
-    && adduser --system --uid 10001 --ingroup appgroup --home /app --shell /usr/sbin/nologin appuser
+RUN addgroup -S -g 10001 appgroup \
+    && adduser -S -D -H -u 10001 -G appgroup -h /app -s /sbin/nologin appuser
 
 # Mount build output without storing the wheel archive in any runtime layer.
 COPY requirements.txt .

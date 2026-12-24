@@ -1,0 +1,27 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: lab-release, namespace: enterprise-apps-lab}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: lab-release, namespace: enterprise-apps-lab}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: lab-release}
+subjects:
+  - {kind: ServiceAccount, name: argocd-application-controller, namespace: enterprise-argocd}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: lab-cluster
+  namespace: enterprise-argocd
+  labels: {argocd.argoproj.io/secret-type: cluster}
+stringData:
+  name: in-cluster
+  server: https://kubernetes.default.svc
+  namespaces: enterprise-apps-lab
+  clusterResources: "false"
+  config: "{}"

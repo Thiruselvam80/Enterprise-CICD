@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Service
+metadata: {name: lab-git}
+spec:
+  selector: {app: lab-git}
+  ports: [{name: git, port: 9418}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: lab-git}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: lab-git}
+  template:
+    metadata:
+      labels: {app: lab-git}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: git
+          image: jenkins/jenkins:lts-jdk21
+          command: [git, daemon, --export-all, --base-path=/repos, --reuseaddr, --forbid-override=receive-pack, --disable=receive-pack, /repos]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+          readinessProbe:
+            tcpSocket: {port: 9418}
+          volumeMounts:
+            - {name: repos, mountPath: /repos}
+      volumes:
+        - {name: repos, emptyDir: {}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: lab-git}
+spec:
+  podSelector:
+    matchLabels: {app: lab-git}
+  policyTypes: [Ingress, Egress]
+  egress: []
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: argocd-repo-server}
+      ports: [{port: 9418, protocol: TCP}]

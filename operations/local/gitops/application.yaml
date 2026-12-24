@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: lab}
+spec:
+  sourceRepos: [git://lab-git.enterprise-argocd.svc/releases.git]
+  destinations:
+    - {namespace: enterprise-apps-lab, server: https://kubernetes.default.svc}
+  namespaceResourceWhitelist:
+    - {group: "", kind: ConfigMap}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: lab-release}
+spec:
+  project: lab
+  source:
+    repoURL: git://lab-git.enterprise-argocd.svc/releases.git
+    targetRevision: main
+    path: .
+  destination:
+    namespace: enterprise-apps-lab
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    retry:
+      limit: 3
+      backoff: {duration: 5s, factor: 2, maxDuration: 30s}

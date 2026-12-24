@@ -2,7 +2,28 @@
 
 Run PowerShell 7.2 or newer in the repository root. Use Docker Desktop in Linux container mode with Kubernetes enabled, the docker-desktop context, a default StorageClass, kubectl and Helm 3. This isolated lab is separate from the root bootstrap example and the tests/compose.yaml smoke stack. No cloud account is required.
 
-## First start and recovery
+## Full lab
+
+Use the Docker Desktop **kind** backend with one node named desktop-control-plane. The application namespace is enterprise-apps-lab. Run from a trusted checkout; the setup uses local Jenkins administrator access. Reserve the enterprise-* lab namespaces for this project. No cloud resources, public ingress or production GitOps bootstrap are used.
+
+```powershell
+# Existing installation: restart, reconnect and verify.
+.\operations\local\up.ps1
+
+# First installation or a new release: requires Helm 3 and Crane on PATH.
+.\operations\local\up.ps1 -Release
+```
+
+For local tool paths pass -Helm and -Crane. To use downloaded charts pass -HarborChart and -ArgoChart with harbor-1.20.0.tgz and argo-cd-10.20.13.tgz. Package downloads, SonarScanner and the Trivy database require network access. Recovery does not require Helm or Crane. Use the same Windows account. Do not run releases concurrently or edit the source during a release.
+
+1. **ci.ps1** finishes only an empty Jenkins wizard, disables controller builds and creates three lab-test-* jobs. One disposable non-root worker mounts apps read-only and runs pytest. This is a local test harness, not a multibranch production pipeline. Jenkins plugins are not required for these jobs.
+2. **sonar.ps1** checks the scanner checksum and runs one private project analysis per service. A project token is revoked in a finally block. The release stops on failed quality gates. If interrupted, revoke any remaining enterprise-*-lab-* tokens in SonarQube.
+3. **scan.ps1** checks the three exported images using Trivy. With -Publish it sends the same archives to private, loopback-only Harbor after all checks pass and validates remote configs and layers. Crane uses a temporary Docker config removed on exit. The lab uses the Harbor admin, not production robot credentials. A forced termination may leave a temporary enterprise-scan-* directory; protect and remove it before retrying.
+4. **apps.ps1** installs the images through Helm from Docker Desktop's local cache. The frontend smoke test exercises both simulated payment outcomes. A failed deployment may leave a partial rollout; inspect Helm history before retrying.
+5. **gitops.ps1** installs a controller without a public UI and a read-only Git service inside enterprise-argocd. It publishes the three deployed image references as a Git commit. Argo CD reconciles only a lab-release ConfigMap in enterprise-apps-lab, not the Helm workloads. The Git mirror is ephemeral and regenerated from the deployed tags during recovery. Inspect with `kubectl --context docker-desktop -n enterprise-argocd get applications`. This does not require GitHub credentials.
+6. **monitoring.ps1** provisions Grafana, Prometheus, kube-state-metrics, node exporter, Loki and Fluent Bit. It checks seven targets, five dashboards and application log labels. Run with -TestOnly to recheck. Grafana and Prometheus are disposable; Loki uses a local PVC. The node exporter sees the Docker Desktop Linux VM/container filesystems, not Windows drives. Ingress panels have no traffic in the local lab. Query Loki with `{namespace="enterprise-apps-lab"}`.
+
+## Individual services
 
 ```powershell
 .\operations\local\lab.ps1 Start
@@ -21,12 +42,14 @@ The Sonar action creates or checks the private projects enterprise-frontend, ent
 
 | Component | Local URL | Sign-in |
 | --- | --- | --- |
-| Jenkins | http://127.0.0.1:18080 | Use the initial unlock code, install suggested plugins and create your own administrator. |
+| Jenkins | http://127.0.0.1:18080 | admin after ci.ps1 |
+| Frontend | http://127.0.0.1:15000 | Test data only |
+| Grafana | http://127.0.0.1:13000 | admin after monitoring.ps1 |
 | SonarQube | http://127.0.0.1:19000 | admin and the generated local password after the first successful Sonar configuration |
 | Harbor | http://127.0.0.1:18081 | admin and the generated local password |
 | Vault | http://127.0.0.1:18200/ui/ | Use the lab token only for setup. Create limited credentials for applications. |
 
-For the Jenkins unlock code, run the following in a private terminal. Substitute sonarqube or harbor to retrieve the corresponding local password. The lab-only vault-root and vault-unseal entries are sensitive recovery material; do not use either in pipelines, logs or chat.
+For the Jenkins admin password (initial unlock code before automated setup), run the following in a private terminal. Substitute grafana, sonarqube or harbor to retrieve the corresponding local password. The lab-only vault-root and vault-unseal entries are sensitive recovery material; do not use either in pipelines, logs or chat.
 
 ```powershell
 .\operations\local\lab.ps1 Credential -Service jenkins

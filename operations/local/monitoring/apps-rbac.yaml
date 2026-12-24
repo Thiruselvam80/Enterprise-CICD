@@ -1,0 +1,17 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: lab-collectors, namespace: enterprise-apps-lab}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list, watch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: lab-collectors, namespace: enterprise-apps-lab}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: lab-collectors}
+subjects:
+  - {kind: ServiceAccount, name: lab-collectors, namespace: enterprise-observability}
