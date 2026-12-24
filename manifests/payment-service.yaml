@@ -1,0 +1,184 @@
+---
+# Source: payment-service/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payment-service
+  labels:
+    helm.sh/chart: payment-service-1.0.0
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+---
+# Source: payment-service/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-service-config
+  labels:
+    helm.sh/chart: payment-service-1.0.0
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  DEFAULT_CURRENCY: "USD"
+  ENVIRONMENT: "local"
+  LOG_LEVEL: "INFO"
+  MAX_AUTHORIZATION_AMOUNT: "10000.00"
+  PAYMENT_PROVIDER: "mock"
+  PORT: "8001"
+  SERVICE_NAME: "payment-service"
+  WORKERS: "1"
+---
+# Source: payment-service/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  labels:
+    helm.sh/chart: payment-service-1.0.0
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+---
+# Source: payment-service/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  labels:
+    helm.sh/chart: payment-service-1.0.0
+    app.kubernetes.io/name: payment-service
+    app.kubernetes.io/instance: payment-service
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payment-service
+      app.kubernetes.io/instance: payment-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 25%
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payment-service
+        app.kubernetes.io/instance: payment-service
+      annotations:
+        checksum/config: b17885545f0e30c6443a165c6a49732860b34db7d4306b032b22bb65438eff94
+        enterprise.local/secret-version: "57300"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "8001"
+        prometheus.io/scrape: "true"
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: payment-service
+      terminationGracePeriodSeconds: 30
+      imagePullSecrets:
+        - name: lab-pull
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payment-service
+          image: "127.0.0.1:18081/enterprise-devops/payment-service@sha256:043aa29badd37c81c8cfca3697779b02e50fc508c694fd8edd44ae6792da247f"
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+          ports:
+            - name: http
+              containerPort: 8001
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: payment-service-config
+          env:
+            - name: PAYMENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: PAYMENT_TOKEN
+                  name: lab-payment
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app.kubernetes.io/name
+                  operator: In
+                  values:
+                  - payment-service
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+      topologySpreadConstraints:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: payment-service
+          maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
